@@ -12,6 +12,7 @@ Lingkup (PRD §3, §13, §14): XLSX, CSV, ICS, PDF teks, PDF scan, JPG/JPEG/PNG;
 - File contoh pribadi menyusul. Bila nanti diberikan (`E:\Project\Jarvis\sampel-pribadi\`), file asli tidak di-commit; test memakai salinan yang disamarkan.
 - Widget layar utama tetap ditunda (sesudah Tahap B; urutan dengan C diputuskan pengguna).
 - 29 November 2026: pengguna menyetujui pengunduhan data bahasa Tesseract `ind` dan `eng` (tessdata_fast) untuk dibawa di dalam aplikasi.
+- 29 November 2026: pengguna mengirim kalender pendidikan (PDF Canva, 24 halaman) dan meminta (1) aplikasi bisa membaca format kalender bulanan seperti itu, sebagai bagian C-2 sebelum push, dan (2) file jadwal siap-impor dari isinya plus template untuk jadwal berikutnya. File asli tidak di-commit; hasil konversinya disimpan di `E:\Project\Jarvis\sampel-pribadi\` (diabaikan git).
 - 29 November 2026: **build APK untuk uji HP dilakukan setelah Tahap D saja.** C-2 diverifikasi dengan test dan emulator; uji Galaxy A26 untuk C-1, C-2, dan D dilakukan bersama setelah Tahap D.
 
 ## Task C-1
@@ -70,6 +71,9 @@ Lingkup (PRD §3, §13, §14): XLSX, CSV, ICS, PDF teks, PDF scan, JPG/JPEG/PNG;
 | C16 | Hasil OCR wajib ditinjau: spanduk peringatan, setiap baris bertanda "Periksa dulu" dan **tidak tercentang otomatis**; diperbaiki lewat formulir → tanda hilang | `ImportCandidate.needsReview` |
 | C17 | "Lihat sumber": gambar halaman/foto yang bisa diperbesar, dari layar Periksa dan Pratinjau | `SourceImageScreen` |
 | C18 | Test (PDF/OCR palsu, tata letak, putar/potong) dan uji emulator dengan file contoh fiktif (`tool/make_pdf_image_fixtures.dart`) | — |
+| C19 | **Kalender bulanan** (kalender pendidikan/dinding, PDF teks, PDF scan setelah OCR, atau foto): judul bulan + tahun, baris nama hari (Minggu/Senin di kolom pertama, nama panjang/pendek), angka tanggal → kotak per tanggal; teks di kotak = kegiatan seharian; tulisan yang melebar beberapa kotak = beberapa hari (dibuat per hari); jam di kotak ("08.00-10.00") dipakai; kotak bersama 23/30; daftar di samping ("1.SENIN 12 JAN", "6: Haflah", "10-11: …", "8 Nyepi") tidak dicentang otomatis; warna kotak dari gambar halaman: merah = "Kotak merah (biasanya libur)", rentang spanduk mengikuti kotak sewarna di sebelahnya. Mode **Kalender** dipilih otomatis; pilihan: Impor mulai (default hari ini), kategori, seharian atau jam mulai + pengingat | `readMonthCalendar`, `buildCalendarCandidates`, `cellColorsFromPng` |
+| C20 | Pemecah kata PDF diperbaiki untuk huruf renggang (tracking) dan spasi buatan pembaca PDF ("EVE NT" → "EVENT") | `wordsFromChars` |
+| C21 | Template jadwal siap-impor (`docs/template/template_jadwal.xlsx` dan `.csv`, dibuat `tool/make_template.py`), dijaga test agar selalu terbaca otomatis | `test/app/template_test.dart` |
 
 ## Keputusan teknis C-2
 
@@ -92,10 +96,17 @@ Google ML Kit memang mengenali teks di perangkat, tetapi menurut ketentuan dan p
 - **Tata letak → tabel**: kata dikelompokkan per baris (titik tengah vertikal), sel dipisah bila jarak antarkata ≥0,9× tinggi huruf, kolom dari tepi kiri sel yang berdekatan. Tanda baca dengan kotak pendek (titik, tanda hubung) tetap menempel pada kata ("09.00-10.30").
 - **Sumber baris**: "Hal 1!B2" untuk PDF, "Foto!B2" untuk foto.
 
+## Uji kalender pendidikan pengguna (emulator, 29 Nov 2026)
+
+PDF asli pengguna (24 halaman, Jan 2026–Des 2027) dibaca di emulator ±30 detik. Semua 24 halaman dikenali sebagai kalender dan kotak merah terdeteksi (dicocokkan per bulan dengan gambar halaman). Sejak 28 Nov 2026 (build terakhir): 110 kandidat, 60 tercentang otomatis (50 dari daftar samping menunggu dicentang). Impor 60 kegiatan lalu pembatalan kelompok berhasil. Hasil baca dicocokkan dengan gambar halaman Jan, Feb, Jun, Jul, Agu, Des 2026 dan Jan–Jun, Agu 2027. Belum diuji di Galaxy A26.
+
+Salah baca yang masih terlihat (dibiarkan untuk ditinjau pengguna di pratinjau): kata yang dipenggal tanpa tanda hubung di PDF ("MUNAQ OSYAH"), dua butir di satu kotak tanpa tanda poin terbaca sebagai satu kegiatan, teks tersembunyi/ganda dari Canva ("KOKURI KO KU RI KULER"), satu-dua judul daftar tertempel pada butir di atasnya.
+
 ## Keterbatasan C-2
 
 - OCR hanya diuji pada gambar contoh yang bersih (emulator). Foto asli (miring, buram, tabel bergaris, tulisan tangan) belum diuji; kualitasnya bisa jauh lebih rendah.
 - Belum ada koreksi perspektif (foto diambil miring); hanya putar 90° dan potong persegi.
 - Tabel PDF/OCR dengan sel bergabung atau teks rata kanan bisa salah kolom; pemetaan kolom tetap bisa diubah pengguna.
 - PDF berpassword tidak bisa dibuka (ditolak dengan saran membuka proteksi dulu). HEIC tetap tidak didukung.
+- Kalender bulanan: susunan ditebak dari posisi tulisan dan warna kotak; grid dengan garis miring/kotak gabung yang tidak biasa, kalender mingguan, atau beberapa bulan dalam satu halaman belum didukung. Kegiatan seharian di aplikasi tidak punya notifikasi (PRD §8); bila perlu pengingat, pilih "Mulai pukul …" untuk semua.
 - Kecepatan OCR dan ukuran APK di Galaxy A26 belum diukur (data bahasa menambah ±5 MB, pustaka Tesseract/PDFium menambah beberapa MB per arsitektur).

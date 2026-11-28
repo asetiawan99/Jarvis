@@ -6,4 +6,5 @@
 
 # File contoh impor dipakai byte per byte oleh test (CRLF, BOM, Latin-1).
 test/fixtures/** -text
+docs/template/** -text
 *.traineddata binary

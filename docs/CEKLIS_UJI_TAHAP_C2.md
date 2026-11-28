@@ -57,6 +57,20 @@ Centang `[x]` bila lulus. Bila gagal, tulis apa yang terjadi (sebaiknya dengan s
 | 3.7 | Pratinjau | Semua "Periksa dulu", tidak tercentang; sumber "Foto!B2" | [ ] | |
 | 3.8 | Tombol **Batal** saat "Membaca teks dari foto…" | Kembali tanpa ada yang tersimpan | [ ] | |
 
+## 3A. Kalender bulanan (kalender pendidikan)
+
+| No | Langkah | Hasil yang diharapkan | Lulus | Catatan |
+|---|---|---|---|---|
+| 3A.1 | Pilih PDF kaldik (kalender bulanan) | Mode **Kalender** terpilih; "Isi kalender": rentang bulan, jumlah kegiatan di kotak dan daftar samping, kotak merah | [ ] | detik: |
+| 3A.2 | Contoh hasil baca | Tanggal dan judul sama dengan kalender | [ ] | |
+| 3A.3 | Halaman: pilih satu bulan saja | Hanya bulan itu | [ ] | |
+| 3A.4 | Impor mulai: ubah tanggal | Kegiatan sebelum tanggal itu tidak ikut | [ ] | |
+| 3A.5 | Waktu kegiatan: "Mulai pukul 07.00" + pengingat | Kegiatan berjam dengan pengingat; yang jamnya tertulis di kotak memakai jam itu | [ ] | |
+| 3A.6 | Pratinjau | Kegiatan melebar dibuat per hari ("Hari 1 dari 3"); kotak merah bercatatan; daftar samping tidak tercentang | [ ] | |
+| 3A.7 | Impor → Agenda | Kegiatan muncul di tanggal yang benar | [ ] | |
+| 3A.8 | Impor file `kaldik_2026-2027_siap_impor.xlsx` (sheet Jadwal, mode Tabel) | Terbaca otomatis tanpa memilih urutan tanggal; 61 baris | [ ] | |
+| 3A.9 | Template `template_jadwal.xlsx` setelah diisi jadwal sendiri | Terbaca otomatis | [ ] | |
+
 ## 4. Penolakan dan privasi
 
 | No | Langkah | Hasil yang diharapkan | Lulus | Catatan |
@@ -79,6 +93,7 @@ Centang `[x]` bila lulus. Bila gagal, tulis apa yang terjadi (sebaiknya dengan s
 - OCR salah baca huruf/angka pada foto buram atau tulisan tangan: itu sebabnya setiap baris wajib dicek. Laporkan bila salahnya sangat sering pada foto yang jelas.
 - Foto yang diambil miring (perspektif) belum diluruskan otomatis; potong sedekat mungkin ke tabel.
 - PDF berpassword memang ditolak.
+- Kalender bulanan: kata yang dipenggal tanpa tanda hubung di PDF, atau dua kegiatan dalam satu kotak tanpa tanda poin, terbaca kurang rapi; perbaiki lewat ikon pensil di pratinjau.
 
 ## Ringkasan
 
