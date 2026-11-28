@@ -2,7 +2,7 @@
 
 Aplikasi Android pribadi (Flutter, offline) untuk mengelola kegiatan pribadi, kuliah, dan pekerjaan lewat agenda dan chat.
 
-> **Status: Tahap C-1 (impor XLSX, CSV, ICS).** Agenda tersimpan permanen di SQLite, pengingat berbunyi lewat notifikasi Android, cadangan terenkripsi tersedia, dan jadwal bisa diimpor dari file XLSX (tabel atau roster shift), CSV, dan ICS dengan pratinjau, duplikat, pembaruan, dan pembatalan kelompok. PDF/foto (Tahap C-2) dan model AI lokal (Tahap D) **belum** ada. Lihat [Daftar simulasi](#daftar-simulasi-dan-yang-belum-terintegrasi).
+> **Status: Tahap C-2 (impor PDF dan foto/OCR).** Agenda tersimpan permanen di SQLite, pengingat berbunyi lewat notifikasi Android, cadangan terenkripsi tersedia, dan jadwal bisa diimpor dari XLSX (tabel atau roster shift), CSV, ICS, PDF teks, PDF scan, dan foto JPG/PNG (OCR Tesseract di HP) dengan pratinjau, duplikat, pembaruan, dan pembatalan kelompok. Model AI lokal (Tahap D) **belum** ada. APK untuk uji HP dibuat setelah Tahap D. Lihat [Daftar simulasi](#daftar-simulasi-dan-yang-belum-terintegrasi).
 
 - PRD: [docs/PRD_Pengingat_Pribadi_Android_v1.0.md](docs/PRD_Pengingat_Pribadi_Android_v1.0.md)
 - Rencana Tahap A: [docs/RENCANA_TAHAP_A.md](docs/RENCANA_TAHAP_A.md)
@@ -10,7 +10,7 @@ Aplikasi Android pribadi (Flutter, offline) untuk mengelola kegiatan pribadi, ku
 - Rencana Tahap C (impor): [docs/RENCANA_TAHAP_C.md](docs/RENCANA_TAHAP_C.md)
 - Mockup UI v1.1: [docs/mockup/ui-v1.1.png](docs/mockup/ui-v1.1.png)
 - Screenshot ukuran Galaxy A26: [docs/screenshots/](docs/screenshots/)
-- Ceklis uji manual di HP: [Tahap A](docs/CEKLIS_UJI_TAHAP_A.md), [Tahap B](docs/CEKLIS_UJI_TAHAP_B.md), [Tahap C-1](docs/CEKLIS_UJI_TAHAP_C1.md)
+- Ceklis uji manual di HP: [Tahap A](docs/CEKLIS_UJI_TAHAP_A.md), [Tahap B](docs/CEKLIS_UJI_TAHAP_B.md), [Tahap C-1](docs/CEKLIS_UJI_TAHAP_C1.md), [Tahap C-2](docs/CEKLIS_UJI_TAHAP_C2.md)
 
 | Identitas | Nilai |
 |---|---|
@@ -18,7 +18,7 @@ Aplikasi Android pribadi (Flutter, offline) untuk mengelola kegiatan pribadi, ku
 | Nama tampil | Pengingat Pribadi |
 | Flutter / Dart | **3.47.4** stable / 3.13.3 (dikunci di `pubspec.yaml`) |
 | Min / target / compile SDK | 26 / 36 / 37 (compile 37 diwajibkan plugin notifikasi) |
-| Versi aplikasi | 0.3.0 (Tahap C-1) |
+| Versi aplikasi | 0.4.0 (Tahap C-2) |
 
 ## Menjalankan
 
@@ -118,7 +118,7 @@ Contoh untuk dicoba di chat: `Besok jam 8 ingatkan inspeksi SP 21`. Asisten akan
 | Riwayat chat | **Nyata** (tersimpan lokal, bisa dihapus tanpa menghapus agenda). |
 | Chat | Pengenal pola sederhana, **bukan** model AI (Tahap D). |
 | Model lokal | Belum ada (Tahap D). |
-| Impor | **Nyata untuk XLSX, CSV, ICS** lewat pemilih file Android: tabel atau roster mendatar (nama target wajib, arti kode shift dari pengguna, preset), encoding/pemisah CSV, ICS dengan zona/RRULE/EXDATE/RECURRENCE-ID. Pratinjau dengan duplikat, berubah, bermasalah; file identik dikenali; pembaruan kelompok dengan diff. Formula dan makro tidak dijalankan. PDF dan foto menyusul (C-2). File contoh `jadwal_shift_contoh.xlsx` tetap tersedia. |
+| Impor | **Nyata untuk XLSX, CSV, ICS** lewat pemilih file Android: tabel atau roster mendatar (nama target wajib, arti kode shift dari pengguna, preset), encoding/pemisah CSV, ICS dengan zona/RRULE/EXDATE/RECURRENCE-ID. Pratinjau dengan duplikat, berubah, bermasalah; file identik dikenali; pembaruan kelompok dengan diff. Formula dan makro tidak dijalankan. **PDF teks** disusun ulang jadi tabel per halaman; **PDF scan dan foto** dibaca OCR Tesseract di HP (data bahasa `ind`+`eng` dibawa di aplikasi), foto bisa diputar dan dipotong, hasil OCR wajib ditinjau (tidak tercentang otomatis), sumber bisa dilihat berdampingan. File contoh `jadwal_shift_contoh.xlsx` tetap tersedia. |
 | Layar kunci | Isi disembunyikan dengan visibilitas privat Android: tampil teks sistem ("konten disembunyikan"), bukan "Ada pengingat kegiatan". |
 | Widget layar utama | Belum ada (tahap kecil setelah Tahap B). |
 | Backup cloud Android | Dinonaktifkan di manifest (`allowBackup=false`, aturan ekstraksi data). Tidak ada izin internet. |

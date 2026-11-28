@@ -1,6 +1,6 @@
 # Rencana Tahap C — Impor multiformat
 
-Status: **C-1 (XLSX, CSV, ICS) dikerjakan 28 November 2026; menunggu uji pengguna** dengan [CEKLIS_UJI_TAHAP_C1.md](CEKLIS_UJI_TAHAP_C1.md). **C-2 (PDF teks, PDF scan, foto/OCR) belum dimulai.**
+Status: **C-1 (XLSX, CSV, ICS) selesai 28 November 2026** (PR #3). **C-2 (PDF teks, PDF scan, foto/OCR) dikerjakan 29 November 2026**; ceklis uji: [CEKLIS_UJI_TAHAP_C2.md](CEKLIS_UJI_TAHAP_C2.md). Sesuai keputusan pengguna (29 Nov 2026), APK uji HP baru dibuat **setelah Tahap D**.
 
 Lingkup (PRD §3, §13, §14): XLSX, CSV, ICS, PDF teks, PDF scan, JPG/JPEG/PNG; pemeriksaan, duplikat, pembaruan, dan pembatalan kelompok.
 
@@ -11,6 +11,8 @@ Lingkup (PRD §3, §13, §14): XLSX, CSV, ICS, PDF teks, PDF scan, JPG/JPEG/PNG;
 - OCR di C-2: Google ML Kit (lokal di HP) bila lolos pengecekan privasi; bila ternyata mengirim data penggunaan yang tidak bisa dimatikan, beralih ke Tesseract dan dilaporkan.
 - File contoh pribadi menyusul. Bila nanti diberikan (`E:\Project\Jarvis\sampel-pribadi\`), file asli tidak di-commit; test memakai salinan yang disamarkan.
 - Widget layar utama tetap ditunda (sesudah Tahap B; urutan dengan C diputuskan pengguna).
+- 29 November 2026: pengguna menyetujui pengunduhan data bahasa Tesseract `ind` dan `eng` (tessdata_fast) untuk dibawa di dalam aplikasi.
+- 29 November 2026: **build APK untuk uji HP dilakukan setelah Tahap D saja.** C-2 diverifikasi dengan test dan emulator; uji Galaxy A26 untuk C-1, C-2, dan D dilakukan bersama setelah Tahap D.
 
 ## Task C-1
 
@@ -56,3 +58,44 @@ Lingkup (PRD §3, §13, §14): XLSX, CSV, ICS, PDF teks, PDF scan, JPG/JPEG/PNG;
 - Rentang ICS dipilih dari tanggal mulai (1 tahun), belum bisa memilih tanggal akhir sendiri.
 - Kode roster yang tidak dipetakan selalu bermasalah (tidak ada pilihan "abaikan kode ini" tersendiri; cukup tidak dipetakan).
 - Belum diuji dengan file roster/jadwal asli pengguna.
+
+## Task C-2
+
+| # | Task | Hasil |
+|---|---|---|
+| C12 | Cek privasi OCR: ML Kit vs Tesseract | ML Kit tidak lolos, dipakai Tesseract (lihat di bawah) |
+| C13 | PDF teks: baca teks + posisi huruf per halaman, susun ulang jadi tabel (baris dari posisi vertikal, kolom dari tepi kiri); satu bagian per halaman ("Hal 1") plus gabungan semua halaman teks ("Hal 1–3"); maks. 50 halaman; PDF berpassword ditolak dengan saran | `PdfrxReader`, `layoutToSheet`, `wordsFromChars` |
+| C14 | PDF scan: halaman tanpa lapisan teks dikenali; tombol "Baca teks (OCR)" per halaman; halaman dirender lalu dibaca Tesseract | `ImportSession.ocrCurrentSheet` |
+| C15 | Foto JPG/PNG: layar "Siapkan foto" (putar 90°, kotak potong dengan sudut yang bisa digeser), lalu diolah di isolate (orientasi EXIF, putar, potong, perkecil ≤2.400 px, abu-abu) dan dibaca OCR | `ImageAdjustScreen`, `prepareImageForOcr` |
+| C16 | Hasil OCR wajib ditinjau: spanduk peringatan, setiap baris bertanda "Periksa dulu" dan **tidak tercentang otomatis**; diperbaiki lewat formulir → tanda hilang | `ImportCandidate.needsReview` |
+| C17 | "Lihat sumber": gambar halaman/foto yang bisa diperbesar, dari layar Periksa dan Pratinjau | `SourceImageScreen` |
+| C18 | Test (PDF/OCR palsu, tata letak, putar/potong) dan uji emulator dengan file contoh fiktif (`tool/make_pdf_image_fixtures.dart`) | — |
+
+## Keputusan teknis C-2
+
+### OCR: ML Kit tidak lolos, dipakai Tesseract
+
+Google ML Kit memang mengenali teks di perangkat, tetapi menurut ketentuan dan pengungkapan data Android-nya, ML Kit mengirim metrik penggunaan, info perangkat, dan ID per instalasi ke Google, dan tidak ada cara mematikannya. Ini bertentangan dengan PRD §16 (tanpa telemetri). Sesuai keputusan pengguna, dipakai **Tesseract** (sepenuhnya lokal, tanpa jaringan).
+
+| Paket / data | Versi | Lisensi | Peran |
+|---|---|---|---|
+| pdfrx | 2.4.5 (dikunci) | MIT | Membaca teks dan posisi huruf PDF, merender halaman (PDFium, BSD/Apache-2.0) |
+| tesseract_ocr | ^0.6.0 | BSD-3 (pembungkus) / Apache-2.0 (Tesseract4Android) | OCR lokal, keluaran hOCR (kata + kotak posisi) |
+| tessdata_fast `ind`, `eng` | — | Apache-2.0 | Data bahasa, ±5,2 MB, dibawa di `assets/tessdata/` |
+| image | ^4.13.1 | MIT | Putar, potong, perkecil, abu-abu, PNG |
+| path_provider | ^2.1.6 | BSD-3 | Folder internal untuk data bahasa dan file sementara OCR |
+| archive | ^4.5.0 (naik dari ^4.0.7) | MIT | Diwajibkan `image` |
+
+- **pdfrx dikunci 2.4.5**: versi 3.x memakai build hook yang mengompilasi kode C di komputer build (butuh Visual Studio di Windows). 2.4.5 memakai PDFium siap pakai yang diunduh saat build, bukan saat aplikasi berjalan.
+- **Tanpa izin internet di APK rilis.** Manifest debug memuat INTERNET hanya karena Flutter menambahkannya untuk hot reload (`src/debug/AndroidManifest.xml`); rilis tidak.
+- **File sementara OCR** (PNG halaman/foto) dihapus setelah dibaca, juga bila gagal. Data bahasa disalin sekali ke penyimpanan internal aplikasi.
+- **Tata letak → tabel**: kata dikelompokkan per baris (titik tengah vertikal), sel dipisah bila jarak antarkata ≥0,9× tinggi huruf, kolom dari tepi kiri sel yang berdekatan. Tanda baca dengan kotak pendek (titik, tanda hubung) tetap menempel pada kata ("09.00-10.30").
+- **Sumber baris**: "Hal 1!B2" untuk PDF, "Foto!B2" untuk foto.
+
+## Keterbatasan C-2
+
+- OCR hanya diuji pada gambar contoh yang bersih (emulator). Foto asli (miring, buram, tabel bergaris, tulisan tangan) belum diuji; kualitasnya bisa jauh lebih rendah.
+- Belum ada koreksi perspektif (foto diambil miring); hanya putar 90° dan potong persegi.
+- Tabel PDF/OCR dengan sel bergabung atau teks rata kanan bisa salah kolom; pemetaan kolom tetap bisa diubah pengguna.
+- PDF berpassword tidak bisa dibuka (ditolak dengan saran membuka proteksi dulu). HEIC tetap tidak didukung.
+- Kecepatan OCR dan ukuran APK di Galaxy A26 belum diukur (data bahasa menambah ±5 MB, pustaka Tesseract/PDFium menambah beberapa MB per arsitektur).

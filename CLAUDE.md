@@ -25,7 +25,8 @@ Urutan acuan (PRD §20): keputusan eksplisit terbaru pengguna → PRD → spesif
 - Jalur desain: langsung Flutter dari PRD + mockup (tanpa Figma).
 - Tahap A (UI/UX) selesai dan disetujui pengguna (28 Nov 2026).
 - Tahap B selesai; PR #1 dan #2 di-merge ke `main` atas permintaan pengguna (28 Nov 2026).
-- Tahap saat ini: Tahap C (impor), dibagi C-1 (XLSX, CSV, ICS) dan C-2 (PDF, foto/OCR) dengan jeda uji. OCR C-2: ML Kit lokal bila lolos cek privasi, jika tidak Tesseract. Tanpa backend, akun, API AI, atau model besar.
+- Tahap saat ini: Tahap C (impor), dibagi C-1 (XLSX, CSV, ICS) dan C-2 (PDF, foto/OCR). OCR C-2: ML Kit tidak lolos cek privasi (telemetri tanpa opt-out), jadi dipakai Tesseract lokal (tessdata_fast `ind`+`eng` di aset). Tanpa backend, akun, API AI, atau model besar.
+- **Build APK untuk uji HP dilakukan setelah Tahap D saja** (keputusan pengguna 29 Nov 2026). C-1, C-2, dan D diuji di Galaxy A26 bersama setelah Tahap D; sampai saat itu verifikasi lewat test dan emulator.
 - File roster/jadwal asli pengguna tidak boleh di-commit; test memakai file contoh fiktif (`tool/make_import_fixtures.py`).
 - Widget layar utama Android: tahap kecil **setelah** Tahap B (keputusan pengguna 28 Nov 2026).
 - Pengujian: coba via Docker dulu, lalu build APK. Uji di HP Samsung Galaxy A26 dilakukan pengguna; jangan mengklaim sudah diuji di HP jika hanya emulator/container.
