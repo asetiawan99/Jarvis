@@ -1,6 +1,6 @@
 # Rencana Tahap A — UI/UX
 
-Status: **pertanyaan terbuka sudah dijawab; menunggu konfirmasi "mulai" dari pengguna.** Belum ada kode yang ditulis.
+Status: **A0–A12 dikerjakan (28 November 2026); menunggu uji pengguna di Galaxy A26.** Rincian hasil, cara mencoba, dan keterbatasan ada di README.
 
 ## Daftar task
 
