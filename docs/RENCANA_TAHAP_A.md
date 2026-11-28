@@ -1,6 +1,6 @@
 # Rencana Tahap A — UI/UX
 
-Status: **menunggu konfirmasi "mulai" dari pengguna.** Belum ada kode yang ditulis.
+Status: **pertanyaan terbuka sudah dijawab; menunggu konfirmasi "mulai" dari pengguna.** Belum ada kode yang ditulis.
 
 ## Daftar task
 
@@ -25,7 +25,9 @@ Status: **menunggu konfirmasi "mulai" dari pengguna.** Belum ada kode yang ditul
 - Agenda hari ini di Beranda: mockup hanya titik warna. PRD minta warna kategori disertai nama/ikon → tambah chip/ikon kecil.
 - Selain itu ikut mockup: chip "Offline", label "Asisten" di samping tombol chat, banner "Isi disembunyikan di layar kunci", minggu mulai Senin.
 
-## Pertanyaan terbuka
-1. Application ID `com.antech.pengingatpribadi`, nama tampil "Pengingat Pribadi"?
-2. Versi Flutter di LOQ (`flutter --version`) untuk disamakan.
-3. Min SDK pakai bawaan Flutter dulu, final di Tahap B?
+## Keputusan atas pertanyaan terbuka (28 November 2026)
+1. Application ID **`com.antech.jarvis`**; nama tampil **"Pengingat Pribadi"**.
+2. Flutter **3.47.4 stable** / Dart **3.13.3** (hasil `flutter --version` di Lenovo LOQ 15IAX9). Dikunci di README dan `pubspec.yaml` (`sdk: ^3.13.3`); image Docker memakai versi yang sama.
+3. Min SDK memakai bawaan Flutter 3.47.4 (**minSdk 24**, compileSdk 36) selama Tahap A; nilai final ditetapkan di Tahap B.
+
+Tidak ada pertanyaan terbuka tersisa untuk Tahap A.

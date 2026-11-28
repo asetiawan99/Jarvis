@@ -13,10 +13,17 @@ Urutan acuan (PRD §20): keputusan eksplisit terbaru pengguna → PRD → spesif
 1. Sebelum mengerjakan, jabarkan dulu apa yang akan dikerjakan. Tunggu konfirmasi "mulai" dari pengguna.
 2. Setelah selesai, jabarkan hasil kerja: perubahan, cara mencoba, pemeriksaan yang benar-benar dilakukan, keterbatasan, kriteria yang belum lulus.
 3. Jika ada ketidaksesuaian, pengguna meminta revisi, lalu kembali ke langkah 1.
+4. Satu kata "mulai" berlaku untuk seluruh task tahap yang dijabarkan. Berhenti dan bertanya hanya bila ada keputusan milik pengguna atau kendala teknis.
+5. Commit lokal per kelompok task; setiap commit harus "hijau" (`dart format`, `flutter analyze`, `flutter test` lulus).
+6. Push hanya setelah laporan selesai DAN disetujui pengguna: push branch kerja, buka Pull Request ke `main`. Jangan merge ke `main` sendiri.
+7. Setelah tahap selesai, berhenti. Pengguna mencoba APK di Galaxy A26 lalu memutuskan revisi atau lanjut tahap berikutnya.
 
 ## Keputusan yang sudah diambil
 - Framework: Flutter/Dart. Proyek Flutter di root repo ini.
 - Jalur desain: langsung Flutter dari PRD + mockup (tanpa Figma).
 - Tahap saat ini: Tahap A (UI/UX) saja. Tanpa backend, akun, API AI, atau model besar.
 - Pengujian: coba via Docker dulu, lalu build APK. Uji di HP Samsung Galaxy A26 dilakukan pengguna; jangan mengklaim sudah diuji di HP jika hanya emulator/container.
-- Application ID: berbasis nama ANtech (usulan `com.antech.pengingatpribadi`, menunggu konfirmasi).
+- Application ID: `com.antech.jarvis` (diputuskan 28 Nov 2026). Nama tampil: "Pengingat Pribadi". Jangan ganti ID tanpa keputusan pengguna (mengganti ID = uninstall, data lokal hilang).
+- Flutter dikunci ke 3.47.4 stable / Dart 3.13.3 (versi di laptop Lenovo LOQ 15IAX9 milik pengguna). pubspec: `sdk: ^3.13.3`.
+- Rilis final: nama paket `com.antech.jarvis` didaftarkan di akun Android Developer milik pengguna. Login dan pengiriman formulir dilakukan pengguna sendiri; Claude menyiapkan APK rilis bertanda tangan (kunci rilis, bukan kunci debug) dan memandu langkahnya. Kunci rilis wajib disimpan aman dan tidak di-commit.
+- Android SDK: Tahap A memakai bawaan Flutter 3.47.4 (minSdk 24, compileSdk 36). Min/target SDK final diputuskan di Tahap B setelah cek plugin alarm/notifikasi dan versi One UI A26.
