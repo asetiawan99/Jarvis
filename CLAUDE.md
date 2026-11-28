@@ -7,6 +7,7 @@ Komunikasi dengan pemilik produk (Andi) memakai bahasa Indonesia.
 - Mockup UI v1.1 (4 layar): `docs/mockup/ui-v1.1.png`
 - Rencana kerja Tahap A: `docs/RENCANA_TAHAP_A.md`
 - Rencana kerja Tahap B (paket, SDK, format cadangan): `docs/RENCANA_TAHAP_B.md`
+- Rencana kerja Tahap C (impor): `docs/RENCANA_TAHAP_C.md`
 
 Urutan acuan (PRD §20): keputusan eksplisit terbaru pengguna → PRD → spesifikasi perilaku/komponen → mockup → data contoh. Jika mockup berbeda dengan aturan tertulis, ikuti PRD.
 
@@ -23,7 +24,9 @@ Urutan acuan (PRD §20): keputusan eksplisit terbaru pengguna → PRD → spesif
 - Framework: Flutter/Dart. Proyek Flutter di root repo ini.
 - Jalur desain: langsung Flutter dari PRD + mockup (tanpa Figma).
 - Tahap A (UI/UX) selesai dan disetujui pengguna (28 Nov 2026).
-- Tahap saat ini: Tahap B (fondasi offline: SQLite, notifikasi, selesai/tunda, privasi, cadangan). Tanpa backend, akun, API AI, atau model besar.
+- Tahap B selesai; PR #1 dan #2 di-merge ke `main` atas permintaan pengguna (28 Nov 2026).
+- Tahap saat ini: Tahap C (impor), dibagi C-1 (XLSX, CSV, ICS) dan C-2 (PDF, foto/OCR) dengan jeda uji. OCR C-2: ML Kit lokal bila lolos cek privasi, jika tidak Tesseract. Tanpa backend, akun, API AI, atau model besar.
+- File roster/jadwal asli pengguna tidak boleh di-commit; test memakai file contoh fiktif (`tool/make_import_fixtures.py`).
 - Widget layar utama Android: tahap kecil **setelah** Tahap B (keputusan pengguna 28 Nov 2026).
 - Pengujian: coba via Docker dulu, lalu build APK. Uji di HP Samsung Galaxy A26 dilakukan pengguna; jangan mengklaim sudah diuji di HP jika hanya emulator/container.
 - Application ID: `com.antech.jarvis` (diputuskan 28 Nov 2026). Nama tampil: "Pengingat Pribadi". Jangan ganti ID tanpa keputusan pengguna (mengganti ID = uninstall, data lokal hilang).
