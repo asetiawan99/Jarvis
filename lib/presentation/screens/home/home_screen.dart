@@ -16,6 +16,7 @@ import '../../components/state_views.dart';
 import '../../components/week_strip.dart';
 import '../../format/id_format.dart';
 import '../../theme/tokens.dart';
+import '../../components/reminder_banners.dart';
 
 /// UI-01 Beranda.
 class HomeScreen extends StatelessWidget {
@@ -159,6 +160,7 @@ class _HomeContent extends StatelessWidget {
             ),
           ),
         ],
+        const ReminderBanners(),
         const SizedBox(height: AppSpacing.lg),
         WeekStrip(selected: selected, today: today, onSelected: onSelectDay),
         const SizedBox(height: AppSpacing.lg),

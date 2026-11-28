@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../domain/models.dart';
+import '../presentation/screens/backup/backup_screen.dart';
 import '../presentation/screens/chat/chat_screen.dart';
 import '../presentation/screens/debug/debug_screen.dart';
 import '../presentation/screens/detail/event_detail_screen.dart';
@@ -55,6 +56,9 @@ abstract final class AppRoutes {
   static Future<void> openReadiness(BuildContext context) =>
       Navigator.of(context)
           .push(_route('/readiness', const ReminderReadinessScreen()));
+
+  static Future<void> openBackup(BuildContext context) =>
+      Navigator.of(context).push(_route('/backup', const BackupScreen()));
 
   static Future<void> openDebug(BuildContext context) =>
       Navigator.of(context).push(_route('/debug', const DebugScreen()));

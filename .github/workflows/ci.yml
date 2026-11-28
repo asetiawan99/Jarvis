@@ -28,6 +28,10 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # flutter_local_notifications 23 butuh compileSdk 37 (targetSdk tetap 36).
+      - name: Android SDK platform 37
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.4

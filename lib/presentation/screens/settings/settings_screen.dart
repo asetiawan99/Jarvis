@@ -8,6 +8,7 @@ import '../../components/chips.dart';
 import '../../components/dialogs.dart';
 import '../../components/layout.dart';
 import '../../theme/tokens.dart';
+import '../../../app/app_info.dart';
 
 /// UI-06 Pengaturan.
 class SettingsScreen extends StatelessWidget {
@@ -21,7 +22,11 @@ class SettingsScreen extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: ListenableBuilder(
-        listenable: Listenable.merge([settings, services.simulation]),
+        listenable: Listenable.merge([
+          settings,
+          services.simulation,
+          ?services.reminders,
+        ]),
         builder: (context, _) => ListView(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.screen,
@@ -34,11 +39,13 @@ class SettingsScreen extends StatelessWidget {
               header: true,
               child: Text('Pengaturan', style: text.headlineMedium),
             ),
-            const SizedBox(height: AppSpacing.sm),
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: SampleDataBadge(label: 'Prototipe Tahap A'),
-            ),
+            if (services.repository.isSampleData) ...[
+              const SizedBox(height: AppSpacing.sm),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: SampleDataBadge(),
+              ),
+            ],
             const SectionTitle('Profil'),
             SectionCard(
               children: [
@@ -58,7 +65,7 @@ class SettingsScreen extends StatelessWidget {
                   key: const Key('settings-readiness'),
                   icon: Icons.notifications_active_outlined,
                   label: 'Kesiapan pengingat',
-                  value: 'Belum diperiksa',
+                  value: _readinessLabel(services),
                   onTap: () => AppRoutes.openReadiness(context),
                 ),
               ],
@@ -69,12 +76,16 @@ class SettingsScreen extends StatelessWidget {
                 SwitchListTile(
                   key: const Key('settings-lock'),
                   value: settings.hideOnLockScreen,
-                  onChanged: (v) => unawaited(settings.setHideOnLockScreen(v)),
+                  onChanged: (v) async {
+                    await settings.setHideOnLockScreen(v);
+                    // Pengingat terjadwal dipasang ulang dengan setelan baru.
+                    unawaited(services.reminders?.reconcile());
+                  },
                   secondary: const Icon(Icons.lock_outline),
                   title: const Text('Sembunyikan isi di layar kunci'),
                   subtitle: const Text(
-                    'Notifikasi hanya menampilkan "Ada pengingat kegiatan". '
-                    'Berlaku setelah notifikasi aktif (Tahap B).',
+                    'Saat HP terkunci, notifikasi hanya menampilkan nama '
+                    'aplikasi; judul kegiatan tampil setelah dibuka.',
                   ),
                 ),
                 const Divider(indent: 16, endIndent: 16),
@@ -147,11 +158,15 @@ class SettingsScreen extends StatelessWidget {
                   label: 'Impor jadwal',
                   onTap: () => AppRoutes.openImport(context),
                 ),
-                const DetailRow(
+                DetailRow(
+                  key: const Key('settings-backup'),
                   icon: Icons.backup_outlined,
                   label: 'Cadangkan dan pulihkan',
-                  value: 'Tahap B',
-                  enabled: false,
+                  value: services.backup == null ? 'Tidak tersedia' : null,
+                  enabled: services.backup != null,
+                  onTap: services.backup == null
+                      ? null
+                      : () => AppRoutes.openBackup(context),
                 ),
               ],
             ),
@@ -161,14 +176,14 @@ class SettingsScreen extends StatelessWidget {
                 DetailRow(
                   key: const Key('settings-debug'),
                   icon: Icons.tune,
-                  label: 'Simulasi keadaan layar',
+                  label: 'Alat pengembang',
                   value: services.simulation.hasOverrides ? 'Aktif' : null,
                   onTap: () => AppRoutes.openDebug(context),
                 ),
                 const DetailRow(
                   icon: Icons.info_outline,
                   label: 'Versi',
-                  value: '0.1.0 · Tahap A (UI)',
+                  value: '${AppInfo.version} · Tahap B',
                 ),
               ],
             ),
@@ -176,6 +191,15 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String _readinessLabel(AppServices services) {
+    final status = services.reminders?.status;
+    if (status == null) return 'Tidak tersedia';
+    if (!status.checked) return 'Memeriksa…';
+    if (!status.notificationsEnabled) return 'Terhambat';
+    if (!status.exactAllowed) return 'Kurang presisi';
+    return 'Siap';
   }
 
   Future<void> _editName(BuildContext context) async {

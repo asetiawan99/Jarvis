@@ -28,6 +28,13 @@ class SampleAgendaRepository extends ChangeNotifier
   @override
   bool get isSampleData => true;
 
+  @override
+  void reload() => notifyListeners();
+
+  /// Data contoh sudah dimaterialisasi 366 hari saat dibuat.
+  @override
+  Future<void> extendHorizon() async {}
+
   String _id(String prefix) => '$prefix${_nextId++}';
 
   DateTime get _horizon {
@@ -412,4 +419,29 @@ class SampleAgendaRepository extends ChangeNotifier
       count: batchItems.length,
     );
   }
+}
+
+/// Menyalin data contoh ke [target] (dipakai menu Alat pengembang).
+/// Mengembalikan jumlah kegiatan yang dibuat.
+Future<int> seedSampleData(AgendaRepository target, Clock clock) async {
+  final sample = SampleAgendaRepository(clock);
+  final now = clock.now();
+  final all = await sample.occurrencesBetween(
+    DateTime(now.year, now.month, now.day - 30),
+    DateTime(now.year, now.month, now.day + 400),
+  );
+  final created = <String, Occurrence>{};
+  for (final o in all) {
+    if (created.containsKey(o.eventId)) continue;
+    final event = await sample.event(o.eventId);
+    if (event == null) continue;
+    created[o.eventId] = await target.createEvent(event.spec);
+  }
+  for (final o in all.where((o) => o.isDone)) {
+    final first = created[o.eventId];
+    if (first != null && first.start == o.start) {
+      await target.markDone(first.id);
+    }
+  }
+  return created.length;
 }

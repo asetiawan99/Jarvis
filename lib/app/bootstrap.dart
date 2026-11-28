@@ -1,0 +1,46 @@
+import 'package:sqflite/sqflite.dart';
+
+import '../data/db/agenda_database.dart';
+import '../data/sqlite_agenda_repository.dart';
+import '../data/sqlite_reminder_store.dart';
+import '../domain/clock.dart';
+import '../platform/local_notifications_gateway.dart';
+import 'reminder_service.dart';
+
+/// Rakitan penyimpanan + penjadwal yang sama untuk aplikasi dan tugas latar.
+class CoreServices {
+  CoreServices._(this.db, this.repository, this.store, this.gateway);
+
+  final Database db;
+  final SqliteAgendaRepository repository;
+  final SqliteReminderStore store;
+  final LocalNotificationsGateway gateway;
+
+  static Future<CoreServices> open(Clock clock) async {
+    final db = await AgendaDatabase.open();
+    final gateway = LocalNotificationsGateway();
+    String zone = '';
+    final repository = SqliteAgendaRepository(db, clock, zoneId: () => zone);
+    final core = CoreServices._(
+      db,
+      repository,
+      SqliteReminderStore(db),
+      gateway,
+    );
+    zone = await gateway.currentZoneId().catchError((_) => '');
+    return core;
+  }
+
+  ReminderService reminderService(
+    Clock clock, {
+    required bool Function() hideOnLockScreen,
+    bool listen = true,
+  }) => ReminderService(
+    clock: clock,
+    source: repository,
+    store: store,
+    gateway: gateway,
+    hideOnLockScreen: hideOnLockScreen,
+    repository: listen ? repository : null,
+  );
+}

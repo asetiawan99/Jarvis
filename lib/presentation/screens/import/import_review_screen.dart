@@ -163,8 +163,9 @@ class _ImportReviewScreenState extends State<ImportReviewScreen> {
               background: AppColors.warningSoft,
               foreground: AppColors.warning,
               message:
-                  'Simulasi Tahap A: isi roster berasal dari data contoh, '
-                  'bukan hasil membaca file.',
+                  'Simulasi: isi roster berasal dari contoh, bukan hasil '
+                  'membaca file (Tahap C). Kegiatan yang diimpor tersimpan '
+                  'sungguhan dan bisa dibatalkan per kelompok.',
             ),
             const SectionTitle('Bagian file'),
             DropdownButtonFormField<String>(

@@ -6,6 +6,7 @@ Komunikasi dengan pemilik produk (Andi) memakai bahasa Indonesia.
 - PRD: `docs/PRD_Pengingat_Pribadi_Android_v1.0.md`
 - Mockup UI v1.1 (4 layar): `docs/mockup/ui-v1.1.png`
 - Rencana kerja Tahap A: `docs/RENCANA_TAHAP_A.md`
+- Rencana kerja Tahap B (paket, SDK, format cadangan): `docs/RENCANA_TAHAP_B.md`
 
 Urutan acuan (PRD §20): keputusan eksplisit terbaru pengguna → PRD → spesifikasi perilaku/komponen → mockup → data contoh. Jika mockup berbeda dengan aturan tertulis, ikuti PRD.
 
@@ -21,9 +22,11 @@ Urutan acuan (PRD §20): keputusan eksplisit terbaru pengguna → PRD → spesif
 ## Keputusan yang sudah diambil
 - Framework: Flutter/Dart. Proyek Flutter di root repo ini.
 - Jalur desain: langsung Flutter dari PRD + mockup (tanpa Figma).
-- Tahap saat ini: Tahap A (UI/UX) saja. Tanpa backend, akun, API AI, atau model besar.
+- Tahap A (UI/UX) selesai dan disetujui pengguna (28 Nov 2026).
+- Tahap saat ini: Tahap B (fondasi offline: SQLite, notifikasi, selesai/tunda, privasi, cadangan). Tanpa backend, akun, API AI, atau model besar.
+- Widget layar utama Android: tahap kecil **setelah** Tahap B (keputusan pengguna 28 Nov 2026).
 - Pengujian: coba via Docker dulu, lalu build APK. Uji di HP Samsung Galaxy A26 dilakukan pengguna; jangan mengklaim sudah diuji di HP jika hanya emulator/container.
 - Application ID: `com.antech.jarvis` (diputuskan 28 Nov 2026). Nama tampil: "Pengingat Pribadi". Jangan ganti ID tanpa keputusan pengguna (mengganti ID = uninstall, data lokal hilang).
 - Flutter dikunci ke 3.47.4 stable / Dart 3.13.3 (versi di laptop Lenovo LOQ 15IAX9 milik pengguna). pubspec: `sdk: ^3.13.3`.
 - Rilis final: nama paket `com.antech.jarvis` didaftarkan di akun Android Developer milik pengguna. Login dan pengiriman formulir dilakukan pengguna sendiri; Claude menyiapkan APK rilis bertanda tangan (kunci rilis, bukan kunci debug) dan memandu langkahnya. Kunci rilis wajib disimpan aman dan tidak di-commit.
-- Android SDK: Tahap A memakai bawaan Flutter 3.47.4 (minSdk 24, compileSdk 36). Min/target SDK final diputuskan di Tahap B setelah cek plugin alarm/notifikasi dan versi One UI A26.
+- Android SDK (Tahap B): minSdk 26, targetSdk 36, compileSdk 37 (diwajibkan flutter_local_notifications 23). Distribusi sideload: izin `SCHEDULE_EXACT_ALARM` diaktifkan pengguna, bukan `USE_EXACT_ALARM`.

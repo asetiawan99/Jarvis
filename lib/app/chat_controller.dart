@@ -7,9 +7,25 @@ import '../domain/chat_interpreter.dart';
 import '../domain/chat_models.dart';
 import '../domain/clock.dart';
 import '../domain/models.dart';
+import '../domain/spec_json.dart';
 import '../presentation/format/id_format.dart';
 
-/// Alur chat Tahap A (SIMULASI, tanpa model AI):
+/// Isi riwayat chat yang disimpan lokal.
+class ChatTranscript {
+  const ChatTranscript({required this.messages, required this.drafts});
+
+  final List<Map<String, Object?>> messages;
+  final List<Map<String, Object?>> drafts;
+}
+
+/// Penyimpanan riwayat chat (SQLite di aplikasi, tidak ada di test).
+abstract interface class ChatStore {
+  Future<ChatTranscript?> load();
+
+  Future<void> save(ChatTranscript transcript);
+}
+
+/// Alur chat (pengenal pola sederhana, BELUM model AI — Tahap D):
 /// pesan → pengenal pola → klarifikasi → draf → konfirmasi Simpan → repository.
 ///
 /// Status yang ditampilkan selalu faktual: "Tersimpan" hanya setelah
@@ -19,6 +35,7 @@ class ChatController extends ChangeNotifier {
     required this.clock,
     required this.repository,
     this.processingDelay = const Duration(milliseconds: 500),
+    this.store,
   }) {
     _greet();
   }
@@ -26,6 +43,14 @@ class ChatController extends ChangeNotifier {
   final Clock clock;
   final AgendaRepository repository;
   final Duration processingDelay;
+
+  /// Null pada test: riwayat hanya di memori.
+  final ChatStore? store;
+
+  /// Riwayat yang disimpan dibatasi agar database tetap kecil.
+  static const int maxStoredMessages = 200;
+  Timer? _persistTimer;
+  bool _restoring = false;
 
   final List<ChatMessage> _messages = [];
   final Map<String, ActionDraft> _drafts = {};
@@ -78,6 +103,111 @@ class ChatController extends ChangeNotifier {
     );
   }
 
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    _schedulePersist();
+  }
+
+  void _schedulePersist() {
+    if (store == null || _restoring) return;
+    _persistTimer?.cancel();
+    _persistTimer = Timer(const Duration(milliseconds: 300), () {
+      unawaited(_persist());
+    });
+  }
+
+  Future<void> _persist() async {
+    final s = store;
+    if (s == null) return;
+    final keep = _messages.length > maxStoredMessages
+        ? _messages.sublist(_messages.length - maxStoredMessages)
+        : _messages;
+    final draftIds = {for (final m in keep) m.draftId}..remove(null);
+    try {
+      await s.save(
+        ChatTranscript(
+          messages: [for (final m in keep) _encodeMessage(m)],
+          drafts: [
+            for (final d in _drafts.values)
+              if (draftIds.contains(d.id)) _encodeDraft(d),
+          ],
+        ),
+      );
+    } on Object {
+      // Riwayat chat bukan sumber data jadwal; gagal simpan tidak fatal.
+    }
+  }
+
+  /// Memuat riwayat chat tersimpan (dipanggil sekali saat aplikasi dibuka).
+  Future<void> restore() async {
+    final s = store;
+    if (s == null) return;
+    _restoring = true;
+    try {
+      final t = await s.load();
+      if (t == null || t.messages.isEmpty) return;
+      _messages
+        ..clear()
+        ..addAll(t.messages.map(_decodeMessage));
+      _drafts
+        ..clear()
+        ..addEntries(t.drafts.map(_decodeDraft).map((d) => MapEntry(d.id, d)));
+      var maxSeq = 0;
+      for (final id in [..._messages.map((m) => m.id), ..._drafts.keys]) {
+        final n = int.tryParse(id.substring(1)) ?? 0;
+        if (n > maxSeq) maxSeq = n;
+      }
+      _seq = maxSeq + 1;
+      super.notifyListeners();
+    } on Object {
+      // Riwayat rusak: mulai percakapan baru, agenda tidak terpengaruh.
+    } finally {
+      _restoring = false;
+    }
+  }
+
+  static Map<String, Object?> _encodeMessage(ChatMessage m) => {
+    'id': m.id,
+    'role': m.role.name,
+    'text': m.text,
+    'time': localKey(m.time),
+    'draftId': m.draftId,
+    'quickReplies': m.quickReplies,
+    'listing': [for (final o in m.listing) SpecJson.encodeOccurrence(o)],
+    'offerForm': m.offerForm,
+  };
+
+  static ChatMessage _decodeMessage(Map<String, Object?> j) => ChatMessage(
+    id: j['id']! as String,
+    role: ChatRole.values.byName(j['role']! as String),
+    text: j['text']! as String,
+    time: parseLocalKey(j['time']! as String),
+    draftId: j['draftId'] as String?,
+    quickReplies: [
+      for (final q in (j['quickReplies'] as List?) ?? const []) q as String,
+    ],
+    listing: [
+      for (final o in (j['listing'] as List?) ?? const [])
+        SpecJson.decodeOccurrence((o as Map).cast<String, Object?>()),
+    ],
+    offerForm: j['offerForm'] == true,
+  );
+
+  static Map<String, Object?> _encodeDraft(ActionDraft d) => {
+    'id': d.id,
+    'status': d.status.name,
+    'savedOccurrenceId': d.savedOccurrenceId,
+    'spec': SpecJson.encode(d.spec),
+  };
+
+  static ActionDraft _decodeDraft(Map<String, Object?> j) => ActionDraft(
+    id: j['id']! as String,
+    status: DraftStatus.values.byName(j['status']! as String),
+    savedOccurrenceId: j['savedOccurrenceId'] as String?,
+    spec: SpecJson.decode((j['spec']! as Map).cast<String, Object?>()),
+  );
+
   void send(String text) {
     final trimmed = text.trim();
     if (trimmed.isEmpty || isProcessing) return;
@@ -120,7 +250,7 @@ class ChatController extends ChangeNotifier {
     if (parsed.intent == ChatIntent.unknown && _pending == null) {
       _add(
         ChatRole.assistant,
-        'Maaf, simulasi ini baru memahami pembuatan pengingat dan melihat '
+        'Maaf, asisten ini baru memahami pembuatan pengingat dan melihat '
         'agenda. Coba sebutkan kegiatan, tanggal, dan jam, atau pakai formulir.',
         offerForm: true,
       );
@@ -197,8 +327,7 @@ class ChatController extends ChangeNotifier {
         ChatRole.assistant,
         'Tersimpan di agenda: ${created.title}, '
         '${IdFormat.fullDate(created.start)} ${IdFormat.time(created.start)}. '
-        '${past ? 'Waktunya sudah lewat, jadi dicatat sebagai terlewat. ' : ''}'
-        'Ini data contoh; notifikasi belum aktif di Tahap A.',
+        '${past ? 'Waktunya sudah lewat, jadi dicatat sebagai terlewat tanpa alarm.' : _reminderNote(created)}',
       );
       return true;
     } on Object catch (e) {
@@ -208,6 +337,14 @@ class ChatController extends ChangeNotifier {
       _saving.remove(draftId);
       notifyListeners();
     }
+  }
+
+  String _reminderNote(Occurrence o) {
+    if (repository.isSampleData) return 'Ini data contoh di memori.';
+    if (o.allDay || o.details.reminder == ReminderOption.none) {
+      return 'Tanpa pengingat.';
+    }
+    return 'Pengingat: ${o.details.reminder.label.toLowerCase()}.';
   }
 
   void cancelDraft(String draftId) {
@@ -232,6 +369,7 @@ class ChatController extends ChangeNotifier {
   @override
   void dispose() {
     _timer?.cancel();
+    _persistTimer?.cancel();
     super.dispose();
   }
 }

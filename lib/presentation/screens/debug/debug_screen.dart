@@ -4,10 +4,29 @@ import '../../../app/app_scope.dart';
 import '../../../app/simulation.dart';
 import '../../components/layout.dart';
 import '../../theme/tokens.dart';
+import '../../../data/sample_agenda_repository.dart';
+import '../../components/dialogs.dart';
 
 /// Menu debug untuk melihat keadaan memuat/kosong/gagal tiap layar (A7).
 class DebugScreen extends StatelessWidget {
   const DebugScreen({super.key});
+
+  Future<void> _seed(BuildContext context) async {
+    final services = AppScope.of(context);
+    final ok = await confirmAction(
+      context,
+      title: 'Isi data contoh?',
+      message:
+          'Sekitar 12 kegiatan contoh (Inspeksi SP 21, Kuliah Basis Data, '
+          'dll.) ditambahkan ke agenda dan pengingatnya dijadwalkan.',
+      confirmLabel: 'Tambahkan',
+    );
+    if (!ok || !context.mounted) return;
+    final count = await seedSampleData(services.repository, services.clock);
+    if (context.mounted) {
+      showStatus(context, '$count kegiatan contoh ditambahkan.');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -15,8 +34,8 @@ class DebugScreen extends StatelessWidget {
     final sim = services.simulation;
     return Scaffold(
       appBar: const ScreenHeader(
-        title: 'Simulasi keadaan layar',
-        subtitle: 'Hanya untuk mencoba tampilan Tahap A',
+        title: 'Alat pengembang',
+        subtitle: 'Untuk mencoba tampilan dan mengisi data contoh',
       ),
       body: ListenableBuilder(
         listenable: Listenable.merge([sim, services.settings]),
@@ -28,10 +47,27 @@ class DebugScreen extends StatelessWidget {
             AppSpacing.xxxl,
           ),
           children: [
+            const SectionTitle('Data contoh'),
             const NoticeBanner(
               message:
-                  'Pilihan di sini mengubah tampilan saja. Data contoh tidak '
-                  'ikut berubah.',
+                  'Menambahkan kegiatan contoh ke agenda (tersimpan sungguhan '
+                  'dan pengingatnya ikut terjadwal). Hapus satu per satu bila '
+                  'tidak diperlukan.',
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton.icon(
+              key: const Key('debug-seed'),
+              onPressed: services.repository.isSampleData
+                  ? null
+                  : () => _seed(context),
+              icon: const Icon(Icons.playlist_add),
+              label: const Text('Isi data contoh'),
+            ),
+            const SectionTitle('Keadaan layar'),
+            const NoticeBanner(
+              message:
+                  'Pilihan di bawah mengubah tampilan saja; data tidak ikut '
+                  'berubah.',
             ),
             for (final screen in SimScreen.values) ...[
               SectionTitle(screen.label),

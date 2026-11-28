@@ -227,21 +227,33 @@ class _DetailBody extends StatelessWidget {
             label: const Text('Ubah pengingat'),
           ),
           const SizedBox(height: AppSpacing.xl),
-          const NoticeBanner(
-            icon: Icons.lock_outline,
-            message:
-                'Isi disembunyikan di layar kunci. Notifikasi hanya menampilkan '
-                '"Ada pengingat kegiatan".',
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          const NoticeBanner(
-            icon: Icons.science_outlined,
-            background: AppColors.warningSoft,
-            foreground: AppColors.warning,
-            message:
-                'Data contoh Tahap A: belum ada notifikasi atau alarm yang '
-                'didaftarkan ke Android.',
-          ),
+          if (services.settings.hideOnLockScreen)
+            const NoticeBanner(
+              icon: Icons.lock_outline,
+              message:
+                  'Isi disembunyikan di layar kunci. Judul kegiatan tampil '
+                  'setelah HP dibuka.',
+            ),
+          if (services.repository.isSampleData) ...[
+            const SizedBox(height: AppSpacing.sm),
+            const NoticeBanner(
+              icon: Icons.science_outlined,
+              background: AppColors.warningSoft,
+              foreground: AppColors.warning,
+              message: 'Data contoh di memori: tidak ada alarm yang dipasang.',
+            ),
+          ] else if (services.reminders?.status.blocked ?? false) ...[
+            const SizedBox(height: AppSpacing.sm),
+            NoticeBanner(
+              icon: Icons.notifications_off_outlined,
+              background: AppColors.warningSoft,
+              foreground: AppColors.warning,
+              message:
+                  'Pengingat terhambat: notifikasi belum diizinkan. Kegiatan '
+                  'tetap tersimpan.',
+              onTap: () => AppRoutes.openReadiness(context),
+            ),
+          ],
         ],
       ),
     );

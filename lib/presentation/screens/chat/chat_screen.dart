@@ -12,8 +12,9 @@ import '../../components/dialogs.dart';
 import '../../components/layout.dart';
 import '../../components/state_views.dart';
 import '../../theme/tokens.dart';
+import '../../reminder_feedback.dart';
 
-/// UI-02 Chat asisten (SIMULASI Tahap A, tanpa model AI).
+/// UI-02 Chat asisten (pengenal pola sederhana, tanpa model AI).
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
 
@@ -69,11 +70,9 @@ class _ChatScreenState extends State<ChatScreen> {
     final chat = AppScope.of(context).chat;
     final ok = await chat.saveDraft(draft.id);
     if (!mounted) return;
-    showStatus(
-      context,
-      ok ? 'Tersimpan di agenda (data contoh).' : 'Gagal menyimpan.',
-    );
+    showStatus(context, ok ? 'Tersimpan di agenda.' : 'Gagal menyimpan.');
     _scrollToEnd();
+    if (ok) await ReminderFeedback.maybeAskPermission(context);
   }
 
   @override
@@ -114,9 +113,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     background: AppColors.warningSoft,
                     foreground: AppColors.warning,
                     message:
-                        'Simulasi Tahap A: pengenal pola sederhana, belum '
-                        'memakai model lokal. Draf selalu ditampilkan sebelum '
-                        'disimpan.',
+                        'Pengenal pola sederhana, belum memakai model AI lokal '
+                        '(Tahap D). Draf selalu ditampilkan sebelum disimpan.',
                   ),
                 ),
                 Expanded(

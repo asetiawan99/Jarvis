@@ -4,8 +4,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Sisi tepi tombol chat melayang.
 enum DockSide { left, right }
 
-/// Pengaturan lokal yang benar-benar disimpan di perangkat (Tahap A):
-/// nama tampilan, posisi tombol chat, petunjuk pertama kali, privasi layar kunci.
+/// Pengaturan kecil yang disimpan di perangkat (SharedPreferences):
+/// nama tampilan, posisi tombol chat, petunjuk pertama kali, privasi layar
+/// kunci, dan apakah penjelasan izin notifikasi sudah ditampilkan.
+/// Data agenda ada di SQLite.
 class SettingsStore extends ChangeNotifier {
   SettingsStore(this._prefs);
 
@@ -16,6 +18,7 @@ class SettingsStore extends ChangeNotifier {
   static const _kFraction = 'chat_button_fraction';
   static const _kHintSeen = 'chat_button_hint_seen';
   static const _kHideLock = 'hide_on_lock_screen';
+  static const _kNotifAsked = 'notification_rationale_shown';
 
   static const String defaultName = 'Andi';
   static const DockSide defaultSide = DockSide.right;
@@ -62,5 +65,13 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setHideOnLockScreen(bool value) async {
     await _prefs.setBool(_kHideLock, value);
     notifyListeners();
+  }
+
+  /// Penjelasan izin notifikasi otomatis hanya ditampilkan sekali;
+  /// selanjutnya lewat layar Kesiapan pengingat (PRD §4).
+  bool get notificationRationaleShown => _prefs.getBool(_kNotifAsked) ?? false;
+
+  Future<void> markNotificationRationaleShown() async {
+    await _prefs.setBool(_kNotifAsked, true);
   }
 }
