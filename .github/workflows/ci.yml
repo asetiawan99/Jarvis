@@ -1,9 +1,17 @@
 name: CI
 
+# Push ke main dicek langsung; branch kerja dicek lewat Pull Request saja
+# agar satu perubahan tidak menjalankan CI dua kali (push + pull_request).
 on:
   push:
-    branches: [main, 'claude/**']
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+# Push baru ke PR yang sama membatalkan run lama yang masih berjalan.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
