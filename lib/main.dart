@@ -1,23 +1,28 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pdfrx/pdfrx.dart' show pdfrxFlutterInitialize;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
 import 'app/app_scope.dart';
 import 'app/bootstrap.dart';
 import 'app/chat_controller.dart';
+import 'app/import_session.dart';
 import 'app/notification_responder.dart';
 import 'data/backup_service.dart';
+import 'data/import/pdf_reader.dart';
 import 'data/import/sqlite_import_preset_store.dart';
 import 'data/settings_store.dart';
 import 'data/sqlite_chat_store.dart';
 import 'domain/clock.dart';
 import 'platform/background.dart';
 import 'platform/platform_reminder_controls.dart';
+import 'platform/tesseract_ocr_engine.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await pdfrxFlutterInitialize();
   final prefs = await SharedPreferences.getInstance();
   const clock = SystemClock();
   final settings = SettingsStore(prefs);
@@ -39,6 +44,10 @@ Future<void> main() async {
     reminders: reminders,
     controls: PlatformReminderControls(core.gateway),
     importPresets: SqliteImportPresetStore(core.db, clock),
+    importTools: ImportTools(
+      pdf: const PdfrxReader(),
+      ocr: TesseractOcrEngine(),
+    ),
     backup: BackupService(
       db: core.db,
       clock: clock,

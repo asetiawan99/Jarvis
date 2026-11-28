@@ -17,6 +17,7 @@ import '../../components/dialogs.dart';
 import '../../components/layout.dart';
 import '../../format/id_format.dart';
 import '../../theme/tokens.dart';
+import 'image_adjust_screen.dart';
 import 'import_review_screen.dart';
 
 /// UI-08 bagian pertama: bagian file (sheet/encoding), cara membaca
@@ -243,7 +244,7 @@ class _ImportSetupScreenState extends State<ImportSetupScreen> {
           key: const Key('import-sheet'),
           isExpanded: true,
           initialValue: s.sheetIndex,
-          decoration: const InputDecoration(labelText: 'Sheet'),
+          decoration: InputDecoration(labelText: s.isPdf ? 'Halaman' : 'Sheet'),
           items: [
             for (var i = 0; i < s.sheets.length; i++)
               DropdownMenuItem(
@@ -255,6 +256,65 @@ class _ImportSetupScreenState extends State<ImportSetupScreen> {
               ),
           ],
           onChanged: (i) => s.selectSheet(i!),
+        ),
+        const SizedBox(height: AppSpacing.md),
+      ],
+      if (s.isPdf || s.isImage) ...[
+        OutlinedButton.icon(
+          key: const Key('import-source'),
+          onPressed: () => SourceImageScreen.open(
+            context,
+            load: s.sourcePng,
+            title: '${s.fileName} · ${sheet.name}',
+          ),
+          icon: const Icon(Icons.image_search_outlined),
+          label: const Text('Lihat sumber'),
+        ),
+        const SizedBox(height: AppSpacing.md),
+      ],
+      if (s.sheetNeedsOcr) ...[
+        const NoticeBanner(
+          icon: Icons.document_scanner_outlined,
+          background: AppColors.warningSoft,
+          foreground: AppColors.warning,
+          message:
+              'Halaman ini hasil scan (tanpa lapisan teks). Baca dengan OCR '
+              'di HP; hasilnya wajib diperiksa baris per baris.',
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        FilledButton.icon(
+          key: const Key('import-ocr'),
+          onPressed: s.ocrRunning
+              ? null
+              : () async {
+                  try {
+                    await s.ocrCurrentSheet();
+                  } on Object catch (e) {
+                    if (context.mounted) {
+                      showStatus(context, 'OCR gagal: $e');
+                    }
+                  }
+                },
+          icon: s.ocrRunning
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.document_scanner_outlined),
+          label: Text(s.ocrRunning ? 'Membaca…' : 'Baca teks (OCR)'),
+        ),
+        const SizedBox(height: AppSpacing.md),
+      ],
+      if (s.ocrSheets.contains(s.sheetIndex)) ...[
+        const NoticeBanner(
+          icon: Icons.fact_check_outlined,
+          background: AppColors.warningSoft,
+          foreground: AppColors.warning,
+          message:
+              'Dibaca dengan OCR: susunan tabel dan huruf bisa keliru. Di '
+              'pratinjau, setiap baris harus Anda cocokkan dengan sumber '
+              'lalu centang sendiri.',
         ),
         const SizedBox(height: AppSpacing.md),
       ],
@@ -307,16 +367,28 @@ class _ImportSetupScreenState extends State<ImportSetupScreen> {
             ?.copyWith(color: AppColors.textMuted),
       ),
       const SectionTitle('Pratinjau isi'),
-      _SheetPreview(
-        sheet: sheet,
-        headerRow: s.mode == TableMode.table
-            ? s.tableMapping.headerRow
-            : s.rosterMapping.dateRow,
-      ),
-      if (s.mode == TableMode.table)
-        ..._tableMapping(context, sheet)
-      else
-        ..._rosterMapping(context, sheet),
+      if (sheet.rowCount == 0)
+        // Halaman scan sebelum OCR: belum ada yang bisa dipetakan.
+        Text(
+          s.sheetNeedsOcr
+              ? 'Belum ada teks. Ketuk "Baca teks (OCR)" di atas.'
+              : 'Bagian ini kosong. Pilih bagian lain.',
+          key: const Key('import-empty-sheet'),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: AppColors.textMuted),
+        )
+      else ...[
+        _SheetPreview(
+          sheet: sheet,
+          headerRow: s.mode == TableMode.table
+              ? s.tableMapping.headerRow
+              : s.rosterMapping.dateRow,
+        ),
+        if (s.mode == TableMode.table)
+          ..._tableMapping(context, sheet)
+        else
+          ..._rosterMapping(context, sheet),
+      ],
     ];
   }
 

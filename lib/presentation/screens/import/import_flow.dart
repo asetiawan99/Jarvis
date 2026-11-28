@@ -6,10 +6,13 @@ import 'package:flutter/material.dart';
 
 import '../../../app/app_scope.dart';
 import '../../../app/import_session.dart';
+import '../../../data/import/image_prep.dart';
 import '../../../data/sample_import_source.dart';
+import '../../../domain/import/file_check.dart';
 import '../../../domain/import_models.dart';
 import '../../components/dialogs.dart';
 import '../../format/id_format.dart';
+import 'image_adjust_screen.dart';
 import 'import_setup_screen.dart';
 
 /// Memilih file lewat pemilih file Android (tanpa izin penyimpanan),
@@ -61,6 +64,76 @@ Future<void> openImportBytes(
   ImportBatch? updateTarget,
 }) async {
   final services = AppScope.of(context);
+  final check = checkImportFile(fileName, bytes, pdfAndImages: true);
+  if (check.format == ImportFormat.image) {
+    await _openImage(
+      context,
+      fileName: fileName,
+      bytes: bytes,
+      updateTarget: updateTarget,
+    );
+    return;
+  }
+  if (!context.mounted) return;
+  await _withProgress(
+    context,
+    label: 'Membaca $fileName…',
+    task: () => ImportSession.open(
+      fileName: fileName,
+      bytes: bytes,
+      clock: services.clock,
+      repository: services.repository,
+      deviceZone: services.deviceZone,
+      tools: services.importTools,
+    ),
+    updateTarget: updateTarget,
+  );
+}
+
+Future<void> _openImage(
+  BuildContext context, {
+  required String fileName,
+  required Uint8List bytes,
+  ImportBatch? updateTarget,
+}) async {
+  final services = AppScope.of(context);
+  final adjust = await Navigator.of(context).push<ImageAdjustment>(
+    MaterialPageRoute(
+      settings: const RouteSettings(name: '/import/image'),
+      builder: (_) => ImageAdjustScreen(fileName: fileName, bytes: bytes),
+    ),
+  );
+  if (adjust == null || !context.mounted) return;
+  await _withProgress(
+    context,
+    label: 'Membaca teks dari foto… (bisa beberapa detik)',
+    task: () async {
+      final png = await prepareImageForOcr(
+        bytes,
+        quarterTurns: adjust.quarterTurns,
+        crop: adjust.crop,
+      );
+      return ImportSession.openImage(
+        fileName: fileName,
+        original: bytes,
+        png: png,
+        clock: services.clock,
+        repository: services.repository,
+        tools: services.importTools,
+      );
+    },
+    updateTarget: updateTarget,
+  );
+}
+
+/// Menjalankan [task] dengan dialog progres yang bisa dibatalkan, lalu
+/// membuka layar Periksa file.
+Future<void> _withProgress(
+  BuildContext context, {
+  required String label,
+  required Future<ImportSession> Function() task,
+  ImportBatch? updateTarget,
+}) async {
   var cancelled = false;
   final navigator = Navigator.of(context);
   unawaited(
@@ -78,7 +151,7 @@ Future<void> openImportBytes(
                 child: CircularProgressIndicator(strokeWidth: 3),
               ),
               const SizedBox(width: 16),
-              Expanded(child: Text('Membaca $fileName…')),
+              Expanded(child: Text(label)),
             ],
           ),
           actions: [
@@ -98,19 +171,16 @@ Future<void> openImportBytes(
   ImportSession? session;
   String? error;
   try {
-    session = await ImportSession.open(
-      fileName: fileName,
-      bytes: bytes,
-      clock: services.clock,
-      repository: services.repository,
-      deviceZone: services.deviceZone,
-    );
+    session = await task();
   } on ImportOpenException catch (e) {
     error = e.message;
   } on Object {
     error = 'File tidak bisa dibaca.';
   }
-  if (cancelled) return; // hasil dibuang; tidak ada yang disimpan
+  if (cancelled) {
+    session?.dispose();
+    return; // hasil dibuang; tidak ada yang disimpan
+  }
   navigator.pop(); // tutup dialog progres
   if (!context.mounted) return;
   if (error != null || session == null) {

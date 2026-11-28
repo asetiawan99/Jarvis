@@ -9,6 +9,7 @@ import '../../components/dialogs.dart';
 import '../../components/layout.dart';
 import '../../format/id_format.dart';
 import '../../theme/tokens.dart';
+import 'image_adjust_screen.dart';
 import 'import_result_screen.dart';
 
 /// UI-08 bagian kedua: pratinjau kandidat — baru, mungkin duplikat,
@@ -82,7 +83,23 @@ class _ImportReviewScreenState extends State<ImportReviewScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: ScreenHeader(title: 'Pratinjau impor', subtitle: s.fileName),
+      appBar: ScreenHeader(
+        title: 'Pratinjau impor',
+        subtitle: s.fileName,
+        actions: [
+          if (s.isPdf || s.isImage)
+            IconButton(
+              key: const Key('review-source'),
+              tooltip: 'Lihat sumber',
+              icon: const Icon(Icons.image_search_outlined),
+              onPressed: () => SourceImageScreen.open(
+                context,
+                load: s.sourcePng,
+                title: '${s.fileName} · ${s.sheet?.name ?? ''}',
+              ),
+            ),
+        ],
+      ),
       body: ListenableBuilder(
         listenable: s,
         builder: (context, _) {
@@ -350,6 +367,12 @@ class _CandidateTile extends StatelessWidget {
                           background: bg,
                           foreground: fg,
                         ),
+                        if (c.needsReview)
+                          const InfoPill(
+                            label: 'Periksa dulu',
+                            background: AppColors.warningSoft,
+                            foreground: AppColors.warning,
+                          ),
                         Text(
                           c.code.isEmpty
                               ? c.sourceLocation

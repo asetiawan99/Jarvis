@@ -38,7 +38,7 @@ class ImportPickScreen extends StatelessWidget {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.folder_open_outlined),
                   title: const Text('File di HP'),
-                  subtitle: const Text('XLSX, CSV, atau ICS'),
+                  subtitle: const Text('XLSX, CSV, ICS, PDF, JPG/PNG'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.pop(context, 'device'),
                 ),
@@ -110,10 +110,10 @@ class ImportPickScreen extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             const NoticeBanner(
               message:
-                  'Sekarang: XLSX, CSV, dan ICS. PDF dan foto menyusul di '
-                  'Tahap C-2. Tidak didukung: XLS lama, XLSM, HEIC, file '
-                  'berpassword, dan URL kalender — ekspor dulu ke format di '
-                  'atas. Makro dan formula tidak pernah dijalankan.',
+                  'Tidak didukung: XLS lama, XLSM, HEIC, file berpassword, '
+                  'dan URL kalender — ekspor dulu ke format di atas. Makro '
+                  'dan formula tidak pernah dijalankan. Teks foto dan PDF '
+                  'scan dibaca OCR di HP dan wajib diperiksa baris per baris.',
             ),
             const SectionTitle('Batas per sesi'),
             const SectionCard(

@@ -47,6 +47,7 @@ class ImportCandidate {
     this.note,
     this.previous,
     this.editedLocally = false,
+    this.needsReview = false,
   }) : sourceKey = sourceKey ?? sourceLocation;
 
   /// Lokasi sumber, misalnya "Desember 2026!D4".
@@ -72,13 +73,18 @@ class ImportCandidate {
   /// tanpa pilihan (PRD §14).
   final bool editedLocally;
 
+  /// Hasil OCR: wajib dicocokkan dengan gambar sumber sebelum disimpan
+  /// (PRD §13: OCR tidak menjamin struktur tabel benar).
+  final bool needsReview;
+
   bool get blocked => status == CandidateStatus.bermasalah;
 
   /// Default: hanya yang baru, serta yang berubah dan belum diedit pengguna.
   /// Duplikat/bermasalah wajib diputuskan pengguna (PRD §14).
   bool get includedByDefault =>
-      status == CandidateStatus.baru ||
-      (status == CandidateStatus.berubah && !editedLocally);
+      !needsReview &&
+      (status == CandidateStatus.baru ||
+          (status == CandidateStatus.berubah && !editedLocally));
 
   ImportCandidate copyWith({
     EventSpec? spec,
@@ -87,6 +93,8 @@ class ImportCandidate {
     bool clearProblem = false,
     EventSpec? previous,
     bool? editedLocally,
+    bool? needsReview,
+    String? note,
   }) => ImportCandidate(
     sourceLocation: sourceLocation,
     sourceKey: sourceKey,
@@ -94,9 +102,10 @@ class ImportCandidate {
     spec: spec ?? this.spec,
     status: status ?? this.status,
     problem: clearProblem ? null : (problem ?? this.problem),
-    note: note,
+    note: note ?? this.note,
     previous: previous ?? this.previous,
     editedLocally: editedLocally ?? this.editedLocally,
+    needsReview: needsReview ?? this.needsReview,
   );
 }
 

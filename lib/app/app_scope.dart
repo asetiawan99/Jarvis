@@ -6,6 +6,7 @@ import '../domain/clock.dart';
 import '../domain/import/presets.dart';
 import 'backup_port.dart';
 import 'chat_controller.dart';
+import 'import_session.dart';
 import 'reminder_controls.dart';
 import 'reminder_service.dart';
 import 'simulation.dart';
@@ -22,6 +23,7 @@ class AppServices {
     this.controls,
     this.backup,
     ImportPresetStore? importPresets,
+    this.importTools = const ImportTools(),
     GlobalKey<NavigatorState>? navigatorKey,
     GlobalKey<ScaffoldMessengerState>? messengerKey,
   }) : simulation = simulation ?? SimulationController(),
@@ -47,6 +49,9 @@ class AppServices {
 
   /// Preset pemetaan impor (kode shift, kolom).
   final ImportPresetStore importPresets;
+
+  /// Pembaca PDF dan OCR lokal.
+  final ImportTools importTools;
 
   /// ID zona IANA perangkat untuk konversi waktu ICS; kosong bila belum
   /// diketahui (pakai zona sistem).

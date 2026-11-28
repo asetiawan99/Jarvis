@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:isolate';
 import 'dart:typed_data';
 
@@ -10,9 +11,11 @@ import '../data/import/xlsx_reader.dart';
 import '../domain/agenda_repository.dart';
 import '../domain/clock.dart';
 import '../domain/import/classify.dart';
+import '../domain/import/document_ports.dart';
 import '../domain/import/file_check.dart';
 import '../domain/import/ics.dart';
 import '../domain/import/ics_import.dart';
+import '../domain/import/layout_table.dart';
 import '../domain/import/roster_import.dart';
 import '../domain/import/sheet.dart';
 import '../domain/import/table_import.dart';
@@ -26,6 +29,14 @@ enum TableMode {
 
   const TableMode(this.label);
   final String label;
+}
+
+/// Pembaca PDF dan OCR (platform); kosong di test yang tidak memakainya.
+class ImportTools {
+  const ImportTools({this.pdf, this.ocr});
+
+  final PdfReaderPort? pdf;
+  final OcrEngine? ocr;
 }
 
 class ImportOpenException implements Exception {
@@ -68,7 +79,7 @@ _Parsed _parse(
       final (text, _) = CsvReader.decode(bytes, TextEncodingChoice.auto);
       return _Parsed(events: parseIcs(text));
     case _:
-      throw const ImportOpenException('Format ini menyusul di Tahap C-2.');
+      throw const ImportOpenException('Format ini dibaca di luar isolate.');
   }
 }
 
@@ -84,7 +95,13 @@ class ImportSession extends ChangeNotifier {
     required String deviceZone,
     this._bytes,
     this._parsed = const _Parsed(),
-  }) : _toLocal = deviceZone.isEmpty ? icsWallTime : icsConverter(deviceZone) {
+    this.tools = const ImportTools(),
+    this._pdf,
+    this._sheetPages = const {},
+    Set<int> ocrSheets = const {},
+    this._imagePng,
+  }) : ocrSheets = {...ocrSheets},
+       _toLocal = deviceZone.isEmpty ? icsWallTime : icsConverter(deviceZone) {
     final now = clock.now();
     icsRangeStart = DateTime(now.year, now.month, now.day);
     batchName = _defaultBatchName();
@@ -99,6 +116,33 @@ class ImportSession extends ChangeNotifier {
   final Uint8List? _bytes;
   final IcsTimeConverter _toLocal;
   _Parsed _parsed;
+  final ImportTools tools;
+  final PdfDocumentHandle? _pdf;
+  final Uint8List? _imagePng;
+
+  /// Indeks sheet → nomor halaman PDF.
+  final Map<int, int> _sheetPages;
+
+  /// Sheet yang isinya hasil OCR (wajib ditinjau baris per baris).
+  final Set<int> ocrSheets;
+
+  bool get isPdf => _pdf != null;
+  bool get isImage => _imagePng != null;
+
+  /// Sheet ini halaman PDF hasil scan yang belum dibaca OCR.
+  bool get sheetNeedsOcr =>
+      isPdf &&
+      _sheetPages.containsKey(sheetIndex) &&
+      !ocrSheets.contains(sheetIndex) &&
+      (sheet?.isEmpty ?? false);
+
+  bool ocrRunning = false;
+
+  @override
+  void dispose() {
+    unawaited(_pdf?.close());
+    super.dispose();
+  }
 
   // ------------------------------------------------------------- pembukaan
 
@@ -109,14 +153,28 @@ class ImportSession extends ChangeNotifier {
     required Clock clock,
     required AgendaRepository repository,
     String deviceZone = '',
+    ImportTools tools = const ImportTools(),
   }) async {
-    final check = checkImportFile(fileName, bytes);
+    final check = checkImportFile(fileName, bytes, pdfAndImages: true);
     if (!check.accepted) throw ImportOpenException(check.rejection!);
     final format = check.format!;
-    final hash = await Sha256().hash(bytes);
-    final hex = hash.bytes
-        .map((b) => b.toRadixString(16).padLeft(2, '0'))
-        .join();
+    final hex = await hashOf(bytes);
+    if (format == ImportFormat.pdfText) {
+      return _openPdf(
+        fileName: fileName,
+        bytes: bytes,
+        hash: hex,
+        clock: clock,
+        repository: repository,
+        deviceZone: deviceZone,
+        tools: tools,
+      );
+    }
+    if (format == ImportFormat.image) {
+      throw const ImportOpenException(
+        'Foto harus disiapkan (putar/potong) sebelum dibaca.',
+      );
+    }
     _Parsed parsed;
     try {
       parsed = await Isolate.run(
@@ -159,6 +217,142 @@ class ImportSession extends ChangeNotifier {
     session.encoding = parsed.csv?.encoding ?? TextEncodingChoice.auto;
     session.delimiter = parsed.csv?.delimiter ?? CsvDelimiter.auto;
     return session;
+  }
+
+  static Future<String> hashOf(Uint8List bytes) async {
+    final hash = await Sha256().hash(bytes);
+    return hash.bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  }
+
+  static Future<ImportSession> _openPdf({
+    required String fileName,
+    required Uint8List bytes,
+    required String hash,
+    required Clock clock,
+    required AgendaRepository repository,
+    required String deviceZone,
+    required ImportTools tools,
+  }) async {
+    final reader = tools.pdf;
+    if (reader == null) {
+      throw const ImportOpenException('Pembaca PDF tidak tersedia.');
+    }
+    final PdfDocumentHandle doc;
+    try {
+      doc = await reader.open(bytes, maxPages: ImportLimits.maxPdfPages);
+    } on PdfOpenException catch (e) {
+      throw ImportOpenException(e.message);
+    }
+    final sheets = <SourceSheet>[];
+    final pages = <int, int>{};
+    for (final p in doc.pages) {
+      pages[sheets.length] = p.number;
+      sheets.add(
+        p.isScan
+            ? SourceSheet(name: 'Hal ${p.number}', rows: const [])
+            : layoutToSheet(p.words, name: 'Hal ${p.number}'),
+      );
+    }
+    final textSheets = sheets.where((s) => !s.isEmpty).toList();
+    if (textSheets.length > 1) {
+      sheets.add(
+        SourceSheet(
+          name: 'Hal ${doc.pages.first.number}–${doc.pages.last.number}',
+          rows: [for (final s in textSheets) ...s.rows],
+        ),
+      );
+    }
+    final allScan = doc.pages.every((p) => p.isScan);
+    final session = ImportSession._(
+      fileName: fileName,
+      format: allScan ? ImportFormat.pdfScan : ImportFormat.pdfText,
+      fileHash: hash,
+      clock: clock,
+      repository: repository,
+      deviceZone: deviceZone,
+      bytes: bytes,
+      parsed: _Parsed(sheets: sheets),
+      tools: tools,
+      pdf: doc,
+      sheetPages: pages,
+    );
+    session.pdfTotalPages = doc.totalPages;
+    session.duplicateOf = await repository.batchByHash(hash);
+    return session;
+  }
+
+  /// Foto yang sudah disiapkan ([png]) dibaca dengan OCR lokal.
+  static Future<ImportSession> openImage({
+    required String fileName,
+    required Uint8List original,
+    required Uint8List png,
+    required Clock clock,
+    required AgendaRepository repository,
+    required ImportTools tools,
+  }) async {
+    final ocr = tools.ocr;
+    if (ocr == null) throw const ImportOpenException('OCR tidak tersedia.');
+    final List<TextBox> words;
+    try {
+      words = await ocr.recognize(png);
+    } on OcrException catch (e) {
+      throw ImportOpenException(e.message);
+    }
+    if (words.isEmpty) {
+      throw const ImportOpenException(
+        'Tidak ada teks yang terbaca. Coba foto yang lebih terang, tegak, '
+        'dan dipotong pada tabelnya saja.',
+      );
+    }
+    final hash = await hashOf(original);
+    final session = ImportSession._(
+      fileName: fileName,
+      format: ImportFormat.image,
+      fileHash: hash,
+      clock: clock,
+      repository: repository,
+      deviceZone: '',
+      bytes: original,
+      parsed: _Parsed(sheets: [layoutToSheet(words, name: 'Foto')]),
+      tools: tools,
+      ocrSheets: {0},
+      imagePng: png,
+    );
+    session.duplicateOf = await repository.batchByHash(hash);
+    return session;
+  }
+
+  /// Jumlah halaman PDF asli (bisa lebih dari yang dibaca).
+  int pdfTotalPages = 0;
+
+  /// Membaca halaman scan yang dipilih dengan OCR lokal.
+  Future<void> ocrCurrentSheet() async {
+    final pdf = _pdf;
+    final ocr = tools.ocr;
+    final page = _sheetPages[sheetIndex];
+    if (pdf == null || ocr == null || page == null || ocrRunning) return;
+    ocrRunning = true;
+    notifyListeners();
+    try {
+      final png = await pdf.renderPng(page, width: 2000);
+      final words = await ocr.recognize(png);
+      final sheets = [..._parsed.sheets];
+      sheets[sheetIndex] = layoutToSheet(words, name: 'Hal $page');
+      _parsed = _Parsed(sheets: sheets);
+      ocrSheets.add(sheetIndex);
+      _guess();
+    } finally {
+      ocrRunning = false;
+      notifyListeners();
+    }
+  }
+
+  /// Gambar sumber sheet aktif untuk ditampilkan berdampingan.
+  Future<Uint8List?> sourcePng() async {
+    if (_imagePng != null) return _imagePng;
+    final page = _sheetPages[sheetIndex];
+    if (_pdf == null || page == null) return null;
+    return _pdf.renderPng(page);
   }
 
   /// Sesi dari tabel yang sudah ada di memori (file contoh di aplikasi).
@@ -357,16 +551,19 @@ class ImportSession extends ChangeNotifier {
     refreshing = true;
     notifyListeners();
     build = _buildRaw();
+    final fromOcr = ocrSheets.contains(sheetIndex);
     final raw = [
-      for (final c in build.candidates)
-        if (edits[c.sourceKey] case final spec?)
-          c.copyWith(
-            spec: spec,
-            status: CandidateStatus.baru,
-            clearProblem: true,
-          )
-        else
-          c,
+      for (final c0 in build.candidates)
+        if (fromOcr ? _ocrMark(c0) : c0 case final c)
+          if (edits[c.sourceKey] case final spec?)
+            c.copyWith(
+              spec: spec,
+              status: CandidateStatus.baru,
+              clearProblem: true,
+              needsReview: false,
+            )
+          else
+            c,
     ];
     final starts = raw.map((c) => c.spec.start).toList()..sort();
     var existing = <Occurrence>[];
@@ -401,6 +598,14 @@ class ImportSession extends ChangeNotifier {
     refreshing = false;
     notifyListeners();
   }
+
+  static ImportCandidate _ocrMark(ImportCandidate c) => c.copyWith(
+    needsReview: true,
+    note: [
+      'Hasil OCR: cocokkan dengan gambar sumber sebelum dicentang.',
+      ?c.note,
+    ].join(' '),
+  );
 
   void toggle(String sourceKey, bool value) {
     final c = candidates.firstWhere((c) => c.sourceKey == sourceKey);
