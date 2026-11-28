@@ -74,6 +74,7 @@ void main() {
     await tester.tap(find.byKey(const Key('import-sample-file')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'periksa');
+    await scrollTo(tester, find.byKey(const Key('import-name')));
     await tester.tap(find.byKey(const Key('import-name')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Andi').last);

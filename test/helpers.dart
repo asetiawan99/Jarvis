@@ -3,10 +3,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jarvis/app/app.dart';
 import 'package:jarvis/app/app_scope.dart';
 import 'package:jarvis/app/chat_controller.dart';
+import 'package:jarvis/app/reminder_service.dart';
 import 'package:jarvis/data/sample_agenda_repository.dart';
 import 'package:jarvis/data/settings_store.dart';
 import 'package:jarvis/domain/clock.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fakes.dart';
+
+export 'fakes.dart';
 
 /// Jam tetap sesuai mockup: Jumat, 27 November 2026 pukul 07.00 WITA.
 DateTime mockupNow() => DateTime(2026, 11, 27, 7);
@@ -81,4 +86,42 @@ Future<void> scrollTo(
 Future<void> goBack(WidgetTester tester) async {
   await tester.tap(find.byTooltip('Kembali').last);
   await tester.pumpAndSettle();
+}
+
+/// Layanan aplikasi dengan penjadwal pengingat palsu (tanpa platform).
+Future<(AppServices, FakeGateway, FakeControls)> createReminderServices({
+  bool notificationsEnabled = true,
+  bool exact = true,
+  Map<String, Object> prefs = const {'chat_button_hint_seen': true},
+}) async {
+  SharedPreferences.setMockInitialValues(prefs);
+  final sp = await SharedPreferences.getInstance();
+  final clock = FixedClock(mockupNow());
+  final repo = SampleAgendaRepository(clock);
+  final settings = SettingsStore(sp);
+  final gateway = FakeGateway()
+    ..enabled = notificationsEnabled
+    ..exact = exact;
+  final controls = FakeControls(gateway);
+  final reminders = ReminderService(
+    clock: clock,
+    source: RepositorySource(repo),
+    store: MemoryReminderStore(),
+    gateway: gateway,
+    hideOnLockScreen: () => settings.hideOnLockScreen,
+  );
+  await reminders.reconcile();
+  final services = AppServices(
+    clock: clock,
+    repository: repo,
+    settings: settings,
+    chat: ChatController(
+      clock: clock,
+      repository: repo,
+      processingDelay: const Duration(milliseconds: 300),
+    ),
+    reminders: reminders,
+    controls: controls,
+  );
+  return (services, gateway, controls);
 }

@@ -38,8 +38,8 @@ class ImportPickScreen extends StatelessWidget {
                   background: AppColors.warningSoft,
                   foreground: AppColors.warning,
                   message:
-                      'Tahap A belum membuka pemilih file Android dan belum '
-                      'membaca isi file. Gunakan file contoh untuk mencoba alur.',
+                      'Pembacaan file sungguhan dikerjakan di Tahap C. Untuk '
+                      'sekarang gunakan file contoh untuk mencoba alur.',
                 ),
                 const SizedBox(height: 8),
                 ListTile(

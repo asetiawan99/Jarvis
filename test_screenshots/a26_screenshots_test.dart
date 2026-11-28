@@ -4,7 +4,8 @@
 //   flutter test test_screenshots --update-goldens
 //
 // Hasil: docs/screenshots/*.png. Ini render widget test (bukan HP/emulator),
-// dengan jam tetap Jumat 27 November 2026 07.00 dan DATA CONTOH.
+// dengan jam tetap Jumat 27 November 2026 07.00 dan DATA CONTOH di memori.
+// Layar Kesiapan memakai penjadwal palsu (bukan status izin HP sungguhan).
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -136,7 +137,9 @@ void main() {
   });
 
   testWidgets('12 Kesiapan pengingat', (tester) async {
-    await pumpApp(tester);
+    // Status dari penjadwal palsu: notifikasi diizinkan, alarm presisi belum.
+    final (services, _, _) = await createReminderServices(exact: false);
+    await pumpApp(tester, services: services);
     await tester.tap(find.byKey(const Key('dock-Pengaturan')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-readiness')));

@@ -1,112 +1,378 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../../app/app_scope.dart';
+import '../../../app/reminder_service.dart';
 import '../../components/chips.dart';
 import '../../components/layout.dart';
+import '../../format/id_format.dart';
 import '../../theme/tokens.dart';
 
-/// UI-12 Kesiapan pengingat. Tahap A tidak membaca izin sistem, jadi tidak
-/// menampilkan status izin palsu: semua tertulis "belum diperiksa".
-class ReminderReadinessScreen extends StatelessWidget {
+/// UI-12 Kesiapan pengingat (PRD §10): status izin dan pembatasan sistem
+/// yang benar-benar dibaca dari Android, beserta tombol perbaikannya.
+class ReminderReadinessScreen extends StatefulWidget {
   const ReminderReadinessScreen({super.key});
 
-  static const _checks = [
-    (
-      Icons.notifications_outlined,
-      'Izin notifikasi',
-      'Tanpa izin ini, pengingat tersimpan tetapi tidak muncul. Aplikasi akan '
-          'menjelaskan manfaatnya sebelum meminta izin.',
-    ),
-    (
-      Icons.alarm,
-      'Alarm presisi',
-      'Bila tidak tersedia, aplikasi tidak menjanjikan waktu tepat dan akan '
-          'menjelaskan perkiraan keterlambatan.',
-    ),
-    (
-      Icons.battery_alert_outlined,
-      'Penghemat baterai',
-      'Mode hemat daya One UI bisa menunda pengingat. Petunjuk pengecualian '
-          'akan ditampilkan.',
-    ),
-    (
-      Icons.restart_alt,
-      'Setelah HP dinyalakan ulang',
-      'Jadwal dibangun ulang sesudah boot; pengingat yang terlewat diringkas.',
-    ),
-    (
-      Icons.block,
-      'Paksa berhenti (force stop)',
-      'Setelah force stop, buka aplikasi lagi agar pengingat aktif kembali.',
-    ),
-  ];
+  @override
+  State<ReminderReadinessScreen> createState() =>
+      _ReminderReadinessScreenState();
+}
+
+class _ReminderReadinessScreenState extends State<ReminderReadinessScreen>
+    with WidgetsBindingObserver {
+  bool? _battery;
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Kembali dari pengaturan sistem: periksa ulang.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_refresh());
+  }
+
+  Future<void> _refresh() async {
+    if (!mounted) return;
+    final services = AppScope.of(context);
+    setState(() => _checking = true);
+    final battery = await services.controls?.batteryUnrestricted();
+    await services.reminders?.reconcile();
+    if (!mounted) return;
+    setState(() {
+      _battery = battery;
+      _checking = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final services = AppScope.of(context);
+    final reminders = services.reminders;
+    final controls = services.controls;
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: const ScreenHeader(title: 'Kesiapan pengingat'),
+      body: ListenableBuilder(
+        listenable: reminders ?? services.settings,
+        builder: (context, _) {
+          final status = reminders?.status;
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screen,
+              0,
+              AppSpacing.screen,
+              AppSpacing.xxxl,
+            ),
+            children: [
+              if (status == null)
+                const NoticeBanner(
+                  icon: Icons.info_outline,
+                  message:
+                      'Penjadwal notifikasi tidak tersedia pada mode ini '
+                      '(data contoh).',
+                )
+              else
+                _Summary(status: status),
+              const SizedBox(height: AppSpacing.lg),
+              _CheckCard(
+                key: const Key('ready-notif'),
+                icon: Icons.notifications_outlined,
+                title: 'Izin notifikasi',
+                state: status == null || !status.checked
+                    ? _State.unknown
+                    : status.notificationsEnabled
+                    ? _State.ok
+                    : _State.blocked,
+                okLabel: 'Diizinkan',
+                badLabel: 'Ditolak',
+                body:
+                    'Tanpa izin ini, kegiatan tetap tersimpan tetapi pengingat '
+                    'tidak tampil.',
+                actionLabel: 'Izinkan notifikasi',
+                onAction: controls == null
+                    ? null
+                    : () async {
+                        await controls.requestNotifications();
+                        await _refresh();
+                      },
+              ),
+              _CheckCard(
+                key: const Key('ready-exact'),
+                icon: Icons.alarm,
+                title: 'Alarm presisi',
+                state: status == null || !status.checked
+                    ? _State.unknown
+                    : status.exactAllowed
+                    ? _State.ok
+                    : _State.warning,
+                okLabel: 'Aktif',
+                badLabel: 'Tidak aktif',
+                body: status?.exactAllowed ?? false
+                    ? 'Pengingat dipasang sebagai alarm tepat waktu.'
+                    : 'Tanpa izin "Alarm & pengingat", Android boleh menunda '
+                          'pengingat beberapa menit, terutama saat HP diam lama. '
+                          'Aktifkan agar pengingat tepat waktu.',
+                actionLabel: 'Buka pengaturan alarm',
+                onAction: controls == null
+                    ? null
+                    : () async {
+                        await controls.requestExactAlarms();
+                        await _refresh();
+                      },
+              ),
+              _CheckCard(
+                key: const Key('ready-battery'),
+                icon: Icons.battery_alert_outlined,
+                title: 'Optimasi baterai',
+                state: _battery == null
+                    ? _State.unknown
+                    : _battery!
+                    ? _State.ok
+                    : _State.warning,
+                okLabel: 'Dikecualikan',
+                badLabel: 'Dioptimalkan',
+                body:
+                    'One UI bisa menidurkan aplikasi yang jarang dibuka sehingga '
+                    'pengingat tertunda. Kecualikan Pengingat Pribadi dari '
+                    'optimasi baterai, dan pastikan tidak masuk daftar '
+                    '"Aplikasi tidur" di pengaturan Baterai HP.',
+                actionLabel: 'Kecualikan dari optimasi',
+                onAction: controls == null
+                    ? null
+                    : () async {
+                        await controls.requestBatteryUnrestricted();
+                        await _refresh();
+                      },
+              ),
+              const _InfoCard(
+                icon: Icons.restart_alt,
+                title: 'Setelah HP dinyalakan ulang',
+                body:
+                    'Pengingat dipasang ulang otomatis setelah HP menyala. Bila '
+                    'beberapa pengingat terlewat saat HP mati, aplikasi '
+                    'meringkasnya menjadi satu notifikasi.',
+              ),
+              const _InfoCard(
+                icon: Icons.block,
+                title: 'Paksa berhenti (force stop)',
+                body:
+                    'Setelah "Paksa berhenti" di pengaturan aplikasi, Android '
+                    'mematikan semua alarm aplikasi. Buka Pengingat Pribadi '
+                    'sekali agar pengingat aktif kembali.',
+              ),
+              const _InfoCard(
+                icon: Icons.do_not_disturb_on_outlined,
+                title: 'Jangan Ganggu dan suara',
+                body:
+                    'Suara dan getar mengikuti pengaturan notifikasi Android. '
+                    'Mode Jangan Ganggu bisa membisukan pengingat.',
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              OutlinedButton.icon(
+                key: const Key('ready-recheck'),
+                onPressed: _checking || reminders == null ? null : _refresh,
+                icon: const Icon(Icons.refresh),
+                label: Text(_checking ? 'Memeriksa…' : 'Periksa ulang'),
+              ),
+              if (status?.lastReconciled != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Jadwal disusun terakhir ${IdFormat.time(status!.lastReconciled!)}'
+                  ' · ${status.scheduledCount} pengingat terpasang untuk 30 hari '
+                  'ke depan'
+                  '${status.zoneId == null ? '' : ' · zona ${status.zoneId}'}.',
+                  style: text.bodySmall?.copyWith(color: AppColors.textMuted),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Summary extends StatelessWidget {
+  const _Summary({required this.status});
+
+  final ReminderStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!status.checked) {
+      return const NoticeBanner(message: 'Memeriksa kesiapan pengingat…');
+    }
+    if (status.error != null) {
+      return NoticeBanner(
+        icon: Icons.error_outline,
+        background: AppColors.dangerSoft,
+        foreground: AppColors.danger,
+        message: status.error!,
+      );
+    }
+    if (status.blocked) {
+      return const NoticeBanner(
+        icon: Icons.notifications_off_outlined,
+        background: AppColors.dangerSoft,
+        foreground: AppColors.danger,
+        message:
+            'Pengingat terhambat: notifikasi belum diizinkan. Agenda tetap '
+            'bisa dipakai.',
+      );
+    }
+    if (!status.exactAllowed) {
+      return const NoticeBanner(
+        icon: Icons.schedule,
+        background: AppColors.warningSoft,
+        foreground: AppColors.warning,
+        message:
+            'Pengingat aktif, tetapi waktunya bisa tertunda beberapa menit '
+            'karena alarm presisi belum diaktifkan.',
+      );
+    }
+    return const NoticeBanner(
+      icon: Icons.check_circle_outline,
+      background: AppColors.lavender,
+      foreground: AppColors.primaryDeep,
+      message: 'Pengingat siap dan dipasang sebagai alarm tepat waktu.',
+    );
+  }
+}
+
+enum _State { unknown, ok, warning, blocked }
+
+class _CheckCard extends StatelessWidget {
+  const _CheckCard({
+    required this.icon,
+    required this.title,
+    required this.state,
+    required this.okLabel,
+    required this.badLabel,
+    required this.body,
+    required this.actionLabel,
+    required this.onAction,
+    super.key,
+  });
+
+  final IconData icon;
+  final String title;
+  final _State state;
+  final String okLabel;
+  final String badLabel;
+  final String body;
+  final String actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: const ScreenHeader(title: 'Kesiapan pengingat'),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screen,
-          0,
-          AppSpacing.screen,
-          AppSpacing.xxxl,
+    final (label, bg, fg) = switch (state) {
+      _State.unknown => (
+        'Belum diperiksa',
+        AppColors.surfaceMuted,
+        AppColors.textMuted,
+      ),
+      _State.ok => (okLabel, AppColors.lavender, AppColors.primaryDeep),
+      _State.warning => (badLabel, AppColors.warningSoft, AppColors.warning),
+      _State.blocked => (badLabel, AppColors.dangerSoft, AppColors.danger),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.card),
         ),
-        children: [
-          const NoticeBanner(
-            icon: Icons.info_outline,
-            background: AppColors.lavender,
-            foreground: AppColors.primaryDeep,
-            message:
-                'Tahap A belum memasang notifikasi atau alarm. Pemeriksaan izin '
-                'dan tombol perbaikan aktif di Tahap B.',
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          for (final (icon, title, body) in _checks)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.md),
-              child: Container(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.card),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(icon),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(title, style: text.titleSmall),
-                          const SizedBox(height: 4),
-                          const InfoPill(
-                            label: 'Belum diperiksa',
-                            background: AppColors.surfaceMuted,
-                            foreground: AppColors.textMuted,
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            body,
-                            style: text.bodySmall?.copyWith(
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: text.titleSmall),
+                  const SizedBox(height: 4),
+                  InfoPill(label: label, background: bg, foreground: fg),
+                  const SizedBox(height: 6),
+                  Text(
+                    body,
+                    style: text.bodySmall?.copyWith(color: AppColors.textMuted),
+                  ),
+                  if (state == _State.warning || state == _State.blocked) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    FilledButton.tonal(
+                      onPressed: onAction,
+                      child: Text(actionLabel),
                     ),
                   ],
-                ),
+                ],
               ),
             ),
-          const SizedBox(height: AppSpacing.sm),
-          const OutlinedButton(
-            onPressed: null,
-            child: Text('Periksa sekarang (Tahap B)'),
-          ),
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoCard extends StatelessWidget {
+  const _InfoCard({
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: text.titleSmall),
+                  const SizedBox(height: 6),
+                  Text(
+                    body,
+                    style: text.bodySmall?.copyWith(color: AppColors.textMuted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

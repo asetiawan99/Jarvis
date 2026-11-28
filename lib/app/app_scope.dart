@@ -1,9 +1,12 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import '../data/settings_store.dart';
 import '../domain/agenda_repository.dart';
 import '../domain/clock.dart';
+import 'backup_port.dart';
 import 'chat_controller.dart';
+import 'reminder_controls.dart';
+import 'reminder_service.dart';
 import 'simulation.dart';
 
 /// Layanan aplikasi yang dibagikan ke seluruh layar.
@@ -14,14 +17,33 @@ class AppServices {
     required this.settings,
     SimulationController? simulation,
     ChatController? chat,
+    this.reminders,
+    this.controls,
+    this.backup,
+    GlobalKey<NavigatorState>? navigatorKey,
+    GlobalKey<ScaffoldMessengerState>? messengerKey,
   }) : simulation = simulation ?? SimulationController(),
-       chat = chat ?? ChatController(clock: clock, repository: repository);
+       chat = chat ?? ChatController(clock: clock, repository: repository),
+       navigatorKey = navigatorKey ?? GlobalKey<NavigatorState>(),
+       messengerKey = messengerKey ?? GlobalKey<ScaffoldMessengerState>();
 
   final Clock clock;
   final AgendaRepository repository;
   final SettingsStore settings;
   final SimulationController simulation;
   final ChatController chat;
+
+  /// Penjadwal notifikasi; null pada widget test tanpa platform.
+  final ReminderService? reminders;
+
+  /// Izin dan pengaturan sistem; null pada widget test.
+  final ReminderControls? controls;
+
+  /// Cadangan dan pulihkan; null bila penyimpanan bukan SQLite.
+  final BackupPort? backup;
+
+  final GlobalKey<NavigatorState> navigatorKey;
+  final GlobalKey<ScaffoldMessengerState> messengerKey;
 }
 
 class AppScope extends InheritedWidget {

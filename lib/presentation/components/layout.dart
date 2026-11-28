@@ -183,6 +183,7 @@ class NoticeBanner extends StatelessWidget {
     this.icon = Icons.info_outline,
     this.background = AppColors.surfaceMuted,
     this.foreground = AppColors.textMuted,
+    this.onTap,
     super.key,
   });
 
@@ -191,15 +192,14 @@ class NoticeBanner extends StatelessWidget {
   final Color background;
   final Color foreground;
 
+  /// Bila diisi, banner menjadi tombol (mis. ke layar perbaikan).
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
+    final radius = BorderRadius.circular(AppRadius.field);
+    final content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(AppRadius.field),
-      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -212,8 +212,26 @@ class NoticeBanner extends StatelessWidget {
                   ?.copyWith(color: foreground),
             ),
           ),
+          if (onTap != null) Icon(Icons.chevron_right, color: foreground),
         ],
       ),
+    );
+    return Material(
+      color: background,
+      borderRadius: radius,
+      child: onTap == null
+          ? SizedBox(width: double.infinity, child: content)
+          : InkWell(
+              borderRadius: radius,
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: 48,
+                  minWidth: double.infinity,
+                ),
+                child: content,
+              ),
+            ),
     );
   }
 }

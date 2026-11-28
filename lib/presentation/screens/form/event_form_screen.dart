@@ -8,6 +8,7 @@ import '../../components/dialogs.dart';
 import '../../components/layout.dart';
 import '../../format/id_format.dart';
 import '../../theme/tokens.dart';
+import '../../reminder_feedback.dart';
 
 enum FormMode { create, edit, draft }
 
@@ -242,18 +243,29 @@ class _EventFormScreenState extends State<EventFormScreen> {
       }
       if (!mounted) return;
       _dirty = false;
+      final services = AppScope.of(context);
       final messenger = ScaffoldMessenger.of(context);
-      Navigator.of(context).pop();
+      final navigator = Navigator.of(context);
+      final feedback = ReminderFeedback.afterSave(
+        services,
+        spec,
+        services.clock.now(),
+      );
+      navigator.pop();
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             content: Text(
               '${occ == null ? 'Tersimpan' : 'Perubahan disimpan'}: '
-              '${spec.title}. Data contoh, notifikasi belum aktif.',
+              '${spec.title}. $feedback',
             ),
           ),
         );
+      final rootContext = services.navigatorKey.currentContext;
+      if (rootContext != null && rootContext.mounted) {
+        await ReminderFeedback.maybeAskPermission(rootContext);
+      }
     } on Object catch (e) {
       if (mounted) showStatus(context, 'Gagal menyimpan: $e');
     } finally {

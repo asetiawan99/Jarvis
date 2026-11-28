@@ -6,6 +6,7 @@ import '../app/app_scope.dart';
 import '../domain/models.dart';
 import 'components/dialogs.dart';
 import 'format/id_format.dart';
+import 'reminder_feedback.dart';
 
 /// Tindakan bersama untuk Beranda, Agenda, dan Detail. Semua lewat
 /// repository yang sama (PRD §15).
@@ -110,7 +111,7 @@ abstract final class AgendaActions {
       context,
       'Pengingat ditunda ke ${IdFormat.time(until)}'
       '${isSameDayNow(until, now) ? '' : ', ${IdFormat.fullDate(until)}'}. '
-      'Data contoh: notifikasi belum aktif.',
+      '${ReminderFeedback.afterSnooze(services)}',
     );
   }
 

@@ -91,8 +91,10 @@ class ImportResultScreen extends StatelessWidget {
                   background: AppColors.warningSoft,
                   foreground: AppColors.warning,
                   message:
-                      'Data contoh: tersimpan di memori aplikasi, belum ada '
-                      'pengingat yang didaftarkan.',
+                      'Kegiatan ini tersimpan di agenda dan pengingatnya '
+                      'dijadwalkan. Isi roster masih contoh (pembacaan file '
+                      'sungguhan di Tahap C); batalkan kelompok bila tidak '
+                      'diperlukan.',
                 ),
                 const SizedBox(height: AppSpacing.xxl),
                 FilledButton(
