@@ -1,0 +1,51 @@
+/// Sumber waktu aplikasi. Domain tidak memanggil `DateTime.now()` langsung
+/// agar aturan waktu bisa diuji dengan jam tetap (PRD §8).
+abstract interface class Clock {
+  DateTime now();
+
+  /// Label zona untuk ditampilkan, misalnya "WITA".
+  ///
+  /// Tahap A memakai singkatan zona dari sistem. ID IANA (mis. Asia/Makassar)
+  /// baru dibaca di Tahap B karena memerlukan plugin platform.
+  String get zoneLabel;
+}
+
+class SystemClock implements Clock {
+  const SystemClock();
+
+  @override
+  DateTime now() => DateTime.now();
+
+  @override
+  String get zoneLabel => DateTime.now().timeZoneName;
+}
+
+/// Jam tetap untuk pengujian dan screenshot.
+class FixedClock implements Clock {
+  FixedClock(this._now, {this.zoneLabel = 'WITA'});
+
+  DateTime _now;
+
+  @override
+  final String zoneLabel;
+
+  @override
+  DateTime now() => _now;
+
+  void set(DateTime value) => _now = value;
+}
+
+/// Tanggal kalender tanpa jam.
+DateTime dateOnly(DateTime value) =>
+    DateTime(value.year, value.month, value.day);
+
+bool isSameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// Senin pada minggu yang memuat [day]. Minggu dimulai hari Senin.
+DateTime startOfWeek(DateTime day) {
+  final d = dateOnly(day);
+  return DateTime(d.year, d.month, d.day - (d.weekday - DateTime.monday));
+}
+
+int daysInMonth(int year, int month) => DateTime(year, month + 1, 0).day;

@@ -1,0 +1,166 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jarvis/app/simulation.dart';
+import 'package:jarvis/domain/import_models.dart';
+
+import '../helpers.dart';
+
+/// Semua 12 layar bisa dibuka, plus keadaan simulasi dan alur impor.
+void main() {
+  Future<void> goSettings(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('dock-Pengaturan')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Pengaturan membuka Model lokal, Kesiapan, Asisten', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await goSettings(tester);
+
+    await tester.tap(find.byKey(const Key('settings-readiness')));
+    await tester.pumpAndSettle();
+    expect(find.text('Kesiapan pengingat'), findsOneWidget);
+    expect(find.text('Belum diperiksa'), findsWidgets);
+    await goBack(tester);
+
+    await scrollTo(tester, find.byKey(const Key('settings-model')));
+    await tester.tap(find.byKey(const Key('settings-model')));
+    await tester.pumpAndSettle();
+    expect(find.text('Belum ada model terpasang'), findsOneWidget);
+    expect(find.textContaining('SIMULASI'), findsNothing);
+    await goBack(tester);
+
+    await tester.tap(find.byKey(const Key('settings-open-chat')));
+    await tester.pumpAndSettle();
+    expect(find.text('Jadwalmu, lewat percakapan'), findsOneWidget);
+  });
+
+  testWidgets('ubah nama tampilan', (tester) async {
+    final s = await pumpApp(tester);
+    await goSettings(tester);
+    await tester.tap(find.byKey(const Key('settings-name')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('name-field')), 'Budi');
+    await tester.tap(find.byKey(const Key('name-save')));
+    await tester.pumpAndSettle();
+    expect(s.settings.displayName, 'Budi');
+    await tester.tap(find.byKey(const Key('dock-Beranda')));
+    await tester.pumpAndSettle();
+    expect(find.text('Halo, Budi'), findsOneWidget);
+  });
+
+  testWidgets('menu debug mengubah keadaan layar', (tester) async {
+    final s = await pumpApp(tester);
+    s.simulation.setMode(SimScreen.beranda, ScreenMode.loading);
+    await tester.pump();
+    expect(find.text('Memuat…'), findsOneWidget);
+
+    s.simulation.setMode(SimScreen.beranda, ScreenMode.error);
+    await tester.pump();
+    expect(find.text('Gagal memuat data'), findsOneWidget);
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Halo, Andi'), findsOneWidget);
+
+    s.simulation.setMode(SimScreen.beranda, ScreenMode.empty);
+    await tester.pumpAndSettle();
+    expect(find.text('Tidak ada kegiatan berikutnya'), findsOneWidget);
+    expect(find.text('Tambah pengingat'), findsOneWidget);
+
+    await goSettings(tester);
+    await scrollTo(tester, find.byKey(const Key('settings-debug')));
+    await tester.tap(find.byKey(const Key('settings-debug')));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.byKey(const Key('sim-reset')));
+    await tester.tap(find.byKey(const Key('sim-reset')));
+    await tester.pumpAndSettle();
+    expect(s.simulation.hasOverrides, isFalse);
+  });
+
+  testWidgets('alur impor: nama wajib, batal tanpa data, impor lalu batalkan', (
+    tester,
+  ) async {
+    final s = await pumpApp(tester);
+    await tester.tap(find.byKey(const Key('dock-Agenda')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('agenda-import')));
+    await tester.pumpAndSettle();
+    expect(find.text('Impor jadwal'), findsOneWidget);
+    expect(
+      find.text('Jadwal kuliah semester ganjil'),
+      findsNothing,
+      reason: 'riwayat ada di bawah',
+    );
+
+    await tester.tap(find.byKey(const Key('import-pick')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('import-sample-file')));
+    await tester.pumpAndSettle();
+    expect(find.text('Periksa impor'), findsOneWidget);
+    await scrollTo(tester, find.text('Pilih nama target dulu'));
+    expect(find.text('Pilih nama target dulu'), findsOneWidget);
+    final commit = tester.widget<FilledButton>(
+      find.byKey(const Key('import-commit')),
+    );
+    expect(commit.onPressed, isNull, reason: 'nama target wajib dipilih');
+
+    await scrollTo(tester, find.byKey(const Key('import-name')), delta: -300);
+    await tester.tap(find.byKey(const Key('import-name')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Andi').last);
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('12 baru'));
+    expect(find.text('12 baru'), findsOneWidget);
+    expect(find.text('1 mungkin duplikat'), findsOneWidget);
+    expect(find.text('1 bermasalah'), findsOneWidget);
+
+    // Batal sebelum commit: tidak ada kegiatan dibuat.
+    final before = (await s.repository.importBatches()).length;
+    await scrollTo(tester, find.byKey(const Key('import-cancel')));
+    await tester.tap(find.byKey(const Key('import-cancel')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lanjut memeriksa'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('import-commit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Impor 12 kegiatan?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirm-ok')));
+    await tester.pumpAndSettle();
+    expect(find.text('12 kegiatan tersimpan'), findsOneWidget);
+    final batches = await s.repository.importBatches();
+    expect(batches.length, before + 1);
+    final batch = batches.first;
+    expect(batch.count, 12);
+
+    await scrollTo(tester, find.byKey(const Key('result-cancel-batch')));
+    await tester.tap(find.byKey(const Key('result-cancel-batch')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-ok')));
+    await tester.pumpAndSettle();
+    expect(find.text('Impor dibatalkan'), findsOneWidget);
+    expect(
+      (await s.repository.importBatch(batch.id))!.status,
+      BatchStatus.dibatalkan,
+    );
+
+    await tester.tap(find.byKey(const Key('result-done')));
+    await tester.pumpAndSettle();
+    expect(find.text('Agenda'), findsWidgets);
+  });
+
+  testWidgets('kelompok impor contoh bisa dibuka', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const Key('dock-Agenda')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('agenda-import')));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.byKey(const Key('batch-b-contoh')));
+    await tester.tap(find.byKey(const Key('batch-b-contoh')));
+    await tester.pumpAndSettle();
+    expect(find.text('Kelompok impor'), findsOneWidget);
+    expect(find.text('Jadwal kuliah semester ganjil'), findsOneWidget);
+    expect(find.text('Batalkan kelompok'), findsOneWidget);
+  });
+}

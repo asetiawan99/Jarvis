@@ -1,0 +1,13 @@
+.git
+.claude
+.dart_tool
+build
+**/build
+android/.gradle
+android/.kotlin
+android/local.properties
+android/key.properties
+**/*.jks
+**/*.keystore
+*.iml
+.idea
