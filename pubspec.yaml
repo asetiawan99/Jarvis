@@ -1,0 +1,28 @@
+name: jarvis
+description: "Pengingat Pribadi - agenda dan pengingat offline (Android, Flutter)."
+publish_to: 'none'
+
+version: 0.1.0+1
+
+# Dikunci ke Flutter 3.47.4 stable / Dart 3.13.3 (lihat README dan CLAUDE.md).
+environment:
+  sdk: ^3.13.3
+  flutter: 3.47.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Bagian SDK Flutter: teks bahasa Indonesia untuk pemilih tanggal/jam.
+  flutter_localizations:
+    sdk: flutter
+  # Paket resmi tim Flutter (BSD-3). Dipakai Tahap A untuk menyimpan posisi
+  # tombol chat dan petunjuk pertama kali. Data agenda belum disimpan.
+  shared_preferences: ^2.5.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
