@@ -2,24 +2,26 @@
 
 Aplikasi Android pribadi (Flutter, offline) untuk mengelola kegiatan pribadi, kuliah, dan pekerjaan lewat agenda dan chat.
 
-> **Status: Tahap A (prototipe UI).** Semua layar dan navigasi bisa dicoba dengan **data contoh**. Aplikasi ini **belum** menyimpan data secara permanen, belum mengirim notifikasi atau alarm, dan belum memakai model AI. Lihat [Daftar simulasi](#daftar-simulasi-dan-yang-belum-terintegrasi).
+> **Status: Tahap B (fondasi offline).** Agenda tersimpan permanen di SQLite, pengingat berbunyi lewat notifikasi Android (termasuk setelah HP dinyalakan ulang), Selesai/Tunda bekerja dari aplikasi maupun notifikasi, dan cadangan terenkripsi tersedia. Impor file sungguhan (Tahap C) dan model AI lokal (Tahap D) **belum** ada. Lihat [Daftar simulasi](#daftar-simulasi-dan-yang-belum-terintegrasi).
 
 - PRD: [docs/PRD_Pengingat_Pribadi_Android_v1.0.md](docs/PRD_Pengingat_Pribadi_Android_v1.0.md)
 - Rencana Tahap A: [docs/RENCANA_TAHAP_A.md](docs/RENCANA_TAHAP_A.md)
+- Rencana Tahap B (paket, SDK, format cadangan): [docs/RENCANA_TAHAP_B.md](docs/RENCANA_TAHAP_B.md)
 - Mockup UI v1.1: [docs/mockup/ui-v1.1.png](docs/mockup/ui-v1.1.png)
 - Screenshot ukuran Galaxy A26: [docs/screenshots/](docs/screenshots/)
-- Ceklis uji manual di HP: [docs/CEKLIS_UJI_TAHAP_A.md](docs/CEKLIS_UJI_TAHAP_A.md)
+- Ceklis uji manual di HP: [Tahap A](docs/CEKLIS_UJI_TAHAP_A.md), [Tahap B](docs/CEKLIS_UJI_TAHAP_B.md)
 
 | Identitas | Nilai |
 |---|---|
 | Application ID | `com.antech.jarvis` |
 | Nama tampil | Pengingat Pribadi |
 | Flutter / Dart | **3.47.4** stable / 3.13.3 (dikunci di `pubspec.yaml`) |
-| Min SDK / compile SDK | 24 / 36 (bawaan Flutter; final di Tahap B) |
+| Min / target / compile SDK | 26 / 36 / 37 (compile 37 diwajibkan plugin notifikasi) |
+| Versi aplikasi | 0.2.0 (Tahap B) |
 
 ## Menjalankan
 
-Persiapan: Flutter 3.47.4, Android SDK 36, dan JDK 17 atau lebih baru.
+Persiapan: Flutter 3.47.4, Android SDK platform 36 **dan 37**, dan JDK 17 atau lebih baru.
 
 ```powershell
 flutter pub get
@@ -40,7 +42,7 @@ flutter test
 flutter test test_screenshots --update-goldens
 ```
 
-Hasilnya ada di `docs/screenshots/`. Ini render dari widget test dengan jam tetap (Jumat, 27 November 2026, 07.00) dan data contoh, **bukan** tangkapan layar dari HP.
+Hasilnya ada di `docs/screenshots/`. Ini render dari widget test dengan jam tetap (Jumat, 27 November 2026, 07.00) dan data contoh di memori, **bukan** tangkapan layar dari HP.
 
 ### APK debug
 
@@ -51,7 +53,7 @@ adb install -r build\app\outputs\flutter-apk\app-debug.apk
 
 ### Lewat Docker (Linux, bisa diulang)
 
-Image dibangun dari Flutter 3.47.4 dan Android SDK 36. Build gagal bila format, analyze, test, atau build APK gagal.
+Image dibangun dari Flutter 3.47.4 dan Android SDK 36/37. Build gagal bila format, analyze, test, atau build APK gagal.
 
 ```powershell
 docker build -t jarvis-tahap-a .
@@ -67,9 +69,14 @@ CI GitHub Actions (`.github/workflows/ci.yml`) menjalankan langkah yang sama dan
 ```
 lib/
   main.dart                 titik masuk; memasang layanan
-  app/                      AppScope, rute, ChatController, simulasi keadaan
-  domain/                   model, aturan waktu/ulang, interpreter chat, roster
-  data/                     repository DATA CONTOH (memori), SettingsStore
+  app/                      AppScope, rute, ChatController, ReminderService
+                            (penyelarasan pengingat), NotificationResponder
+  domain/                   model, aturan waktu/ulang, perencana pengingat,
+                            interpreter chat, roster
+  data/                     SQLite (skema, repository, pemicu, chat),
+                            cadangan terenkripsi, repository memori untuk test
+  platform/                 notifikasi Android, zona waktu, WorkManager,
+                            status optimasi baterai
   presentation/
     theme/                  token desain UI v1.1 + AppTheme
     components/             komponen reusable
@@ -78,7 +85,7 @@ test/                       unit test domain/data + widget test
 test_screenshots/           generator screenshot A26
 ```
 
-Layar tidak berisi logika palsu. Semua tindakan (selesai, tunda, hapus, simpan, impor) memanggil `AgendaRepository`. Di Tahap B, `SampleAgendaRepository` diganti SQLite tanpa mengubah layar.
+Layar tidak berisi logika palsu. Semua tindakan (selesai, tunda, hapus, simpan, impor) memanggil `AgendaRepository`. Aplikasi memakai `SqliteAgendaRepository`; setiap perubahan data memicu `ReminderService`, yang menyelaraskan alarm Android dengan database secara idempoten (ID notifikasi stabil per kemunculan, tanpa alarm ganda).
 
 ## Peta layar
 
@@ -93,29 +100,36 @@ Layar tidak berisi logika palsu. Semua tindakan (selesai, tunda, hapus, simpan, 
 | UI-07–10 | Impor pilih/periksa/hasil/kelompok | Agenda → Impor |
 | UI-11 | Model lokal | Pengaturan → Model lokal |
 | UI-12 | Kesiapan pengingat | Pengaturan → Kesiapan pengingat |
-| — | Simulasi keadaan layar | Pengaturan → Simulasi keadaan layar |
+| — | Cadangkan dan pulihkan | Pengaturan → Cadangkan dan pulihkan |
+| — | Alat pengembang (isi data contoh, simulasi keadaan layar) | Pengaturan → Alat pengembang |
 
 Contoh untuk dicoba di chat: `Besok jam 8 ingatkan inspeksi SP 21`. Asisten akan bertanya "Jam 8 pagi atau malam?", lalu menampilkan draf. Kegiatan baru masuk agenda setelah **Simpan** ditekan.
 
 ## Daftar simulasi dan yang belum terintegrasi
 
-| Bagian | Keadaan Tahap A |
+| Bagian | Keadaan Tahap B |
 |---|---|
-| Penyimpanan agenda | Data contoh di memori. **Semua perubahan hilang saat aplikasi ditutup.** SQLite masuk Tahap B. |
-| Notifikasi/alarm | Belum ada. "Tunda" dan "Selesai" hanya mengubah data contoh. Layar Kesiapan menampilkan "Belum diperiksa", tanpa status izin palsu. |
-| Chat | Pengenal pola sederhana (bukan model AI). Baru memahami buat pengingat dan lihat agenda dengan tanggal/jam eksplisit. |
-| Model lokal | Belum ada. Keadaan memuat/siap/gagal hanya bisa dilihat lewat menu simulasi dan diberi label "simulasi". |
-| Impor | Tidak membuka pemilih file dan tidak membaca file. Memakai roster contoh `jadwal_shift_contoh.xlsx`. Commit dan pembatalan kelompok berjalan di data contoh. |
-| Cadangan/pulihkan | Dinonaktifkan (Tahap B). |
-| Zona waktu | Menampilkan singkatan zona dari sistem (mis. WITA). ID IANA dibaca di Tahap B. |
-| Yang benar-benar tersimpan | Nama tampilan, posisi tombol chat, petunjuk pertama kali, dan pilihan privasi layar kunci (SharedPreferences). |
-| Backup cloud Android | Dinonaktifkan di manifest (`allowBackup=false`, aturan ekstraksi data). |
+| Penyimpanan agenda | **Nyata.** SQLite di perangkat; tetap setelah aplikasi ditutup, HP dinyalakan ulang, atau update. Agenda awal kosong; data contoh bisa diisi dari Alat pengembang. |
+| Notifikasi/alarm | **Nyata.** Jendela 30 hari, presisi bila izin "Alarm & pengingat" aktif. Dipasang ulang setelah boot/update; penyelarasan berkala tiap 3 jam di latar. |
+| Selesai / Tunda | **Nyata**, dari aplikasi dan dari tombol notifikasi (meminta buka kunci). |
+| Izin dan Kesiapan pengingat | **Nyata.** Status izin notifikasi, alarm presisi, optimasi baterai dibaca dari Android. |
+| Cadangan/pulihkan | **Nyata.** File `.ppbak` terenkripsi kata sandi (PBKDF2 + AES-256-GCM) lewat pemilih file Android. |
+| Riwayat chat | **Nyata** (tersimpan lokal, bisa dihapus tanpa menghapus agenda). |
+| Chat | Pengenal pola sederhana, **bukan** model AI (Tahap D). |
+| Model lokal | Belum ada (Tahap D). |
+| Impor | Tidak membuka file; memakai roster contoh `jadwal_shift_contoh.xlsx` (Tahap C). Hasil impor tersimpan sungguhan dan bisa dibatalkan per kelompok. |
+| Layar kunci | Isi disembunyikan dengan visibilitas privat Android: tampil teks sistem ("konten disembunyikan"), bukan "Ada pengingat kegiatan". |
+| Widget layar utama | Belum ada (tahap kecil setelah Tahap B). |
+| Backup cloud Android | Dinonaktifkan di manifest (`allowBackup=false`, aturan ekstraksi data). Tidak ada izin internet. |
 
 ## Pengujian
 
-- Unit test: aturan ulang (tanggal 31, 29 Februari), interpreter chat (klarifikasi jam 8), validasi, bentrok, roster/duplikat, repository (selesai idempoten, tunda, hapus/ubah rangkaian, impor atomik, batal kelompok), dan kontras warna ≥ 4,5:1.
+- Unit test: aturan ulang (tanggal 31, 29 Februari), interpreter chat (klarifikasi jam 8), validasi, bentrok, roster/duplikat, dan kontras warna ≥ 4,5:1.
+- Repository: test kontrak yang sama untuk versi memori dan SQLite (selesai idempoten, tunda, hapus/ubah rangkaian, impor atomik, batal kelompok), ditambah data tetap setelah database dibuka ulang, horizon bergulir, migrasi, dan penolakan database versi lebih baru.
+- Pengingat: perencana (jendela, batas, seharian, tunda, ID stabil) dan penyelarasan dengan notifikasi palsu (tanpa alarm ganda, selesai membatalkan, tunda memindah, izin ditolak, alarm tidak presisi, perubahan zona, ringkasan terlewat).
+- Cadangan: pulih penuh, kata sandi salah, file rusak, versi lebih baru, waktu PBKDF2 600.000 iterasi.
 - Widget test: navigasi dan dock, back Android, geser/tempel/simpan tombol chat dan tindakan TalkBack, alur draf chat (tidak ada data sebelum Simpan), form (validasi, keluar dari form yang diubah, waktu lewat, bentrok), impor, menu simulasi, teks 200% di semua layar, pedoman area sentuh 48 dp.
-- **Belum diuji di HP.** Uji di Samsung Galaxy A26 dilakukan pemilik produk.
+- Emulator Android 16: notifikasi terjadwal dan tombolnya dicoba (lihat laporan PR). **Belum diuji di HP**; uji di Samsung Galaxy A26 dilakukan pemilik produk dengan ceklis Tahap B.
 
 ## Rilis
 

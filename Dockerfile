@@ -32,7 +32,7 @@ RUN mkdir -p $ANDROID_HOME/cmdline-tools \
  && mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest \
  && rm /tmp/cmdline.zip \
  && yes | sdkmanager --licenses > /dev/null \
- && sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+ && sdkmanager "platform-tools" "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
 
 RUN git clone --depth 1 --branch ${FLUTTER_VERSION} \
       https://github.com/flutter/flutter.git $FLUTTER_HOME \
