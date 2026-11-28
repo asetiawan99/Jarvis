@@ -8,6 +8,7 @@ Aplikasi Android pribadi (Flutter, offline) untuk mengelola kegiatan pribadi, ku
 - Rencana Tahap A: [docs/RENCANA_TAHAP_A.md](docs/RENCANA_TAHAP_A.md)
 - Mockup UI v1.1: [docs/mockup/ui-v1.1.png](docs/mockup/ui-v1.1.png)
 - Screenshot ukuran Galaxy A26: [docs/screenshots/](docs/screenshots/)
+- Ceklis uji manual di HP: [docs/CEKLIS_UJI_TAHAP_A.md](docs/CEKLIS_UJI_TAHAP_A.md)
 
 | Identitas | Nilai |
 |---|---|
