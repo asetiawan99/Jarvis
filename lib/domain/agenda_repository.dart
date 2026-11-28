@@ -3,13 +3,21 @@ import 'package:flutter/foundation.dart';
 import 'import_models.dart';
 import 'models.dart';
 
-/// Kontrak penyimpanan agenda. Tahap A memakai data contoh di memori;
-/// Tahap B menggantinya dengan SQLite tanpa mengubah layar (PRD §15).
+/// Kontrak penyimpanan agenda (PRD §15). Aplikasi memakai SQLite
+/// (`SqliteAgendaRepository`); widget test memakai versi memori.
 ///
 /// Repository memberi tahu pendengar setiap kali data berubah.
 abstract interface class AgendaRepository implements Listenable {
-  /// Penanda bahwa data berasal dari contoh, bukan penyimpanan nyata.
+  /// Penanda bahwa data berasal dari contoh di memori, bukan penyimpanan nyata.
   bool get isSampleData;
+
+  /// Memberi tahu pendengar agar membaca ulang, misalnya setelah data diubah
+  /// dari luar layar (tombol notifikasi, pemulihan cadangan).
+  void reload();
+
+  /// Menambah kemunculan kegiatan berulang sampai horizon terbaru
+  /// (dipanggil saat aplikasi dibuka dan oleh tugas latar belakang).
+  Future<void> extendHorizon();
 
   /// Occurrence dengan waktu mulai pada `[from, to)`, terurut.
   Future<List<Occurrence>> occurrencesBetween(DateTime from, DateTime to);
