@@ -111,44 +111,105 @@ List<TextBox> wordsFromChars(
   List<({double left, double top, double right, double bottom})> rects, {
   required double pageHeight,
 }) {
-  final out = <TextBox>[];
-  final buf = StringBuffer();
-  double? l, t, r, b;
-  void flush() {
-    if (buf.isNotEmpty && l != null) {
-      out.add(TextBox(buf.toString(), l!, t!, r!, b!));
-    }
-    buf.clear();
-    l = t = r = b = null;
+  // 1. Potongan: karakter berurutan pada baris yang sama. Spasi dicatat
+  // (bukan langsung memisah) karena pembaca PDF bisa menyisipkan spasi
+  // buatan di antara huruf yang ditulis renggang ("EVE NT").
+  final runs = <List<TextBox>>[];
+  final spaceBefore = <TextBox>{};
+  var cur = <TextBox>[];
+  var pendingSpace = false;
+  void endRun() {
+    if (cur.isNotEmpty) runs.add(cur);
+    cur = [];
+    pendingSpace = false;
   }
 
   final n = text.length < rects.length ? text.length : rects.length;
   for (var i = 0; i < n; i++) {
     final ch = text[i];
+    if (ch == ' ' || ch == ' ') {
+      pendingSpace = true;
+      continue;
+    }
     if (ch.trim().isEmpty) {
-      flush();
+      endRun();
       continue;
     }
     final rc = rects[i];
     // PDF: y ke atas (top > bottom) → layar: y ke bawah.
-    final top = pageHeight - rc.top;
-    final bottom = pageHeight - rc.bottom;
-    // Karakter yang jauh dari sebelumnya (kolom lain) atau di baris lain
-    // memulai kata baru. Ukuran acuan = tinggi kata/karakter terbesar,
-    // karena kotak tanda baca (titik, koma) jauh lebih pendek dari huruf.
-    if (r != null) {
-      final ref = max(b! - t!, bottom - top);
-      final gap = rc.left - r!;
-      final mid = (top + bottom) / 2;
-      final sameLine = mid >= t! - ref * 0.6 && mid <= b! + ref * 0.6;
-      if (gap > ref * 0.6 || gap < -ref * 2 || !sameLine) flush();
+    final c = TextBox(
+      ch,
+      rc.left,
+      pageHeight - rc.top,
+      rc.right,
+      pageHeight - rc.bottom,
+    );
+    if (cur.isNotEmpty) {
+      final p = cur.last;
+      final ref = max(p.height, c.height);
+      final sameLine =
+          c.centerY >= p.top - ref * 0.6 && c.centerY <= p.bottom + ref * 0.6;
+      if (!sameLine || c.left - p.right < -ref * 2) endRun();
     }
-    buf.write(ch);
-    l = l == null ? rc.left : (rc.left < l! ? rc.left : l);
-    t = t == null ? top : (top < t! ? top : t);
-    r = r == null ? rc.right : (rc.right > r! ? rc.right : r);
-    b = b == null ? bottom : (bottom > b! ? bottom : b);
+    if (pendingSpace && cur.isNotEmpty) spaceBefore.add(c);
+    pendingSpace = false;
+    cur.add(c);
   }
-  flush();
+  endRun();
+
+  // 2. Kata: dipecah pada spasi yang lebih lebar dari jarak huruf biasa,
+  // atau pada celah tanpa spasi yang jauh lebih lebar (kolom lain). Huruf
+  // renggang (tracking, mis. judul "R A P A T") tetap satu kata. Ukuran
+  // acuan = tinggi kata/karakter terbesar (kotak tanda baca lebih pendek).
+  // Celah sangat lebar (kolom lain) memisah lebih dulu, agar jarak huruf
+  // biasa dihitung per bagian.
+  final segments = <List<TextBox>>[];
+  for (final run in runs) {
+    var seg = <TextBox>[run.first];
+    for (var k = 1; k < run.length; k++) {
+      final ref = max(run[k].height, run[k - 1].height);
+      if (run[k].left - run[k - 1].right > ref * 1.2) {
+        segments.add(seg);
+        seg = [];
+      }
+      seg.add(run[k]);
+    }
+    segments.add(seg);
+  }
+
+  final out = <TextBox>[];
+  for (final run in segments) {
+    final gaps = [
+      for (var k = 1; k < run.length; k++)
+        if (!spaceBefore.contains(run[k])) run[k].left - run[k - 1].right,
+    ]..sort();
+    final usual = gaps.length >= 3 ? max(0.0, gaps[gaps.length ~/ 2]) : 0.0;
+    final buf = StringBuffer();
+    double? l, t, r, b;
+    void flush() {
+      if (buf.isNotEmpty && l != null) {
+        out.add(TextBox(buf.toString(), l!, t!, r!, b!));
+      }
+      buf.clear();
+      l = t = r = b = null;
+    }
+
+    for (final c in run) {
+      if (r != null) {
+        final ref = max(b! - t!, c.height);
+        final gap = c.left - r!;
+        final split = spaceBefore.contains(c)
+            ? gap > max(ref * 0.15, usual * 1.5)
+            : gap > max(ref * 0.6, usual * 1.8);
+        if (split) flush();
+      }
+      buf.write(c.text);
+      l = l == null ? c.left : min(l!, c.left);
+      t = t == null ? c.top : min(t!, c.top);
+      r = r == null ? c.right : max(r!, c.right);
+      b = b == null ? c.bottom : max(b!, c.bottom);
+    }
+    flush();
+  }
   return out;
 }

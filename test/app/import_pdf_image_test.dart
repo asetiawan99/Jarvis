@@ -13,6 +13,7 @@ import 'package:jarvis/domain/import/layout_table.dart';
 import 'package:jarvis/domain/import_models.dart';
 
 import '../sqlite_test_helpers.dart';
+import '../support/calendar_words.dart';
 
 TextBox w(String t, double x, int row) =>
     TextBox(t, x, 20.0 * row, x + t.length * 5.0, 20.0 * row + 10);
@@ -31,10 +32,13 @@ List<TextBox> tableWords() => [
 ];
 
 class FakePdf implements PdfReaderPort {
-  FakePdf(this.pages, {this.password = false});
+  FakePdf(this.pages, {this.password = false, this.render});
 
   final List<PdfPageContent> pages;
   final bool password;
+
+  /// Gambar halaman selebar [width] piksel; null = byte palsu.
+  final Uint8List Function(int width)? render;
   bool closed = false;
 
   @override
@@ -59,7 +63,7 @@ class _Doc implements PdfDocumentHandle {
 
   @override
   Future<Uint8List> renderPng(int pageNumber, {int width = 1600}) async =>
-      Uint8List.fromList([pageNumber]);
+      owner.render?.call(width) ?? Uint8List.fromList([pageNumber]);
 
   @override
   Future<void> close() async => owner.closed = true;
@@ -163,6 +167,84 @@ void main() {
       final fixed = s.candidates.last;
       expect(fixed.needsReview, isFalse);
       expect(s.chosen.map((c) => c.spec.title), contains('Inspeksi SP 21'));
+      s.dispose();
+    },
+  );
+
+  test(
+    'PDF kalender bulanan: mode Kalender, libur dari warna, mulai tanggal',
+    () async {
+      final b = CalendarWordsBuilder(year: 2026, month: 12)..build();
+      b
+        ..cell(1, ['CLASSMEETING'])
+        ..cell(5, ['FINALISASI', 'RKA 2027'])
+        ..cell(26, ['LIBUR YAYASAN'])
+        ..sideHeading('RAPAT EVENT')
+        ..sideLine('17: Bagi Rapor');
+      const pageW = 900.0;
+      const pageH = 650.0;
+      // Kotak 26 Des (Sabtu, baris ke-4) berwarna merah.
+      final col = b.colOf(26);
+      final row = b.rowOf(26);
+      Uint8List render(int width) {
+        final k = width / pageW;
+        final image = img.Image(width: width, height: (pageH * k).round());
+        img.fill(image, color: img.ColorRgb8(250, 250, 250));
+        final x0 =
+            CalendarWordsBuilder.left + col * CalendarWordsBuilder.colWidth;
+        final y0 =
+            CalendarWordsBuilder.rowTop0 + row * CalendarWordsBuilder.rowHeight;
+        img.fillRect(
+          image,
+          x1: (x0 * k).round(),
+          y1: (y0 * k).round(),
+          x2: ((x0 + CalendarWordsBuilder.colWidth) * k).round(),
+          y2: ((y0 + CalendarWordsBuilder.rowHeight) * k).round(),
+          color: img.ColorRgb8(255, 50, 50),
+        );
+        return Uint8List.fromList(img.encodePng(image));
+      }
+
+      final s = await ImportSession.open(
+        fileName: 'kaldik.pdf',
+        bytes: pdfBytes,
+        clock: clock,
+        repository: repo,
+        tools: ImportTools(
+          pdf: FakePdf([
+            PdfPageContent(
+              number: 1,
+              words: b.words,
+              width: pageW,
+              height: pageH,
+            ),
+          ], render: render),
+        ),
+      );
+      expect(s.hasCalendar, isTrue);
+      expect(s.mode, TableMode.calendar);
+      expect(s.calendarPages.single.month, 12);
+      expect(s.holidayCount, 1);
+      expect(s.pendingDecisions, isEmpty);
+      // Jam: 28 Nov 2026 → semua kegiatan Desember ikut.
+      await s.refreshCandidates();
+      expect(s.candidates.map((c) => c.spec.title), [
+        'CLASSMEETING',
+        'FINALISASI RKA 2027',
+        'RAPAT EVENT: Bagi Rapor',
+        'LIBUR YAYASAN',
+      ]);
+      expect(s.chosen, hasLength(3), reason: 'daftar samping tidak dicentang');
+      expect(s.candidates.last.spec.note, 'Kotak merah di kalender');
+
+      s.setCalendarMapping(
+        s.calendarMapping.copyWith(from: DateTime(2026, 12, 2)),
+      );
+      await s.refreshCandidates();
+      expect(s.candidates, hasLength(3));
+      expect(s.sourceDetail, startsWith('Kalender bulanan Hal 1'));
+      final batch = await s.commit();
+      expect(batch.count, 2);
       s.dispose();
     },
   );

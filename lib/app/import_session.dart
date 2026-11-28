@@ -5,17 +5,20 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 
+import '../data/import/calendar_colors.dart';
 import '../data/import/csv_reader.dart';
 import '../data/import/ics_time.dart';
 import '../data/import/xlsx_reader.dart';
 import '../domain/agenda_repository.dart';
 import '../domain/clock.dart';
+import '../domain/import/calendar_import.dart';
 import '../domain/import/classify.dart';
 import '../domain/import/document_ports.dart';
 import '../domain/import/file_check.dart';
 import '../domain/import/ics.dart';
 import '../domain/import/ics_import.dart';
 import '../domain/import/layout_table.dart';
+import '../domain/import/month_calendar.dart';
 import '../domain/import/roster_import.dart';
 import '../domain/import/sheet.dart';
 import '../domain/import/table_import.dart';
@@ -25,7 +28,8 @@ import '../domain/models.dart';
 /// Cara membaca isi tabel.
 enum TableMode {
   table('Tabel (satu kegiatan per baris)'),
-  roster('Roster mendatar (tanggal di kolom)');
+  roster('Roster mendatar (tanggal di kolom)'),
+  calendar('Kalender bulanan (kegiatan di kotak tanggal)');
 
   const TableMode(this.label);
   final String label;
@@ -100,11 +104,19 @@ class ImportSession extends ChangeNotifier {
     this._sheetPages = const {},
     Set<int> ocrSheets = const {},
     this._imagePng,
+    Map<int, MonthCalendarPage> calendars = const {},
+    Map<DateTime, CellColor> colors = const {},
+    this._combinedIndex,
+    int initialSheet = 0,
   }) : ocrSheets = {...ocrSheets},
+       _calendars = {...calendars},
+       _colors = {...colors},
        _toLocal = deviceZone.isEmpty ? icsWallTime : icsConverter(deviceZone) {
     final now = clock.now();
     icsRangeStart = DateTime(now.year, now.month, now.day);
+    calendarMapping = CalendarMapping(from: icsRangeStart);
     batchName = _defaultBatchName();
+    sheetIndex = initialSheet;
     _guess();
   }
 
@@ -125,6 +137,34 @@ class ImportSession extends ChangeNotifier {
 
   /// Sheet yang isinya hasil OCR (wajib ditinjau baris per baris).
   final Set<int> ocrSheets;
+
+  /// Halaman kalender bulanan yang dikenali, per indeks sheet.
+  final Map<int, MonthCalendarPage> _calendars;
+
+  /// Warna latar kotak tanggal (merah = libur) dari gambar halaman.
+  final Map<DateTime, CellColor> _colors;
+
+  /// Indeks sheet gabungan semua halaman PDF teks.
+  final int? _combinedIndex;
+
+  bool get hasCalendar => _calendars.isNotEmpty;
+
+  /// Kalender pada bagian yang dipilih: satu halaman, atau semua halaman
+  /// kalender bila bagian gabungan dipilih.
+  List<MonthCalendarPage> get calendarPages {
+    final one = _calendars[sheetIndex];
+    if (one != null) return [one];
+    if (sheetIndex == _combinedIndex) {
+      final keys = _calendars.keys.toList()..sort();
+      return [for (final k in keys) _calendars[k]!];
+    }
+    return const [];
+  }
+
+  int get holidayCount =>
+      _colors.values.where((c) => c == CellColor.red).length;
+
+  late CalendarMapping calendarMapping;
 
   bool get isPdf => _pdf != null;
   bool get isImage => _imagePng != null;
@@ -254,13 +294,32 @@ class ImportSession extends ChangeNotifier {
       );
     }
     final textSheets = sheets.where((s) => !s.isEmpty).toList();
+    int? combined;
     if (textSheets.length > 1) {
+      combined = sheets.length;
       sheets.add(
         SourceSheet(
           name: 'Hal ${doc.pages.first.number}–${doc.pages.last.number}',
           rows: [for (final s in textSheets) ...s.rows],
         ),
       );
+    }
+    // Kalender bulanan (mis. kalender pendidikan) dikenali per halaman.
+    final calendars = <int, MonthCalendarPage>{};
+    final colors = <DateTime, CellColor>{};
+    int? lastYear;
+    for (var i = 0; i < doc.pages.length; i++) {
+      final p = doc.pages[i];
+      if (p.isScan) continue;
+      final cal = readMonthCalendar(
+        p.words,
+        name: 'Hal ${p.number}',
+        fallbackYear: lastYear,
+      );
+      if (cal == null) continue;
+      calendars[i] = cal;
+      lastYear = cal.year;
+      colors.addAll(await _colorsOf(doc, p, cal));
     }
     final allScan = doc.pages.every((p) => p.isScan);
     final session = ImportSession._(
@@ -275,10 +334,43 @@ class ImportSession extends ChangeNotifier {
       tools: tools,
       pdf: doc,
       sheetPages: pages,
+      calendars: calendars,
+      colors: colors,
+      combinedIndex: combined,
+      initialSheet: calendars.length > 1 && combined != null
+          ? combined
+          : (calendars.keys.isEmpty ? 0 : calendars.keys.first),
     );
     session.pdfTotalPages = doc.totalPages;
     session.duplicateOf = await repository.batchByHash(hash);
     return session;
+  }
+
+  /// Warna kotak dibaca dari gambar kecil halaman; gagal = tanpa warna.
+  static Future<Map<DateTime, CellColor>> _colorsOf(
+    PdfDocumentHandle doc,
+    PdfPageContent page,
+    MonthCalendarPage cal,
+  ) async {
+    if (page.width <= 0) return const {};
+    try {
+      const width = 800;
+      final png = await doc.renderPng(page.number, width: width);
+      return await cellColorsFromPng(png, width / page.width, cal.cells);
+    } on Object {
+      return const {};
+    }
+  }
+
+  static Future<Map<DateTime, CellColor>> _colorsOfPng(
+    Uint8List png,
+    MonthCalendarPage cal,
+  ) async {
+    try {
+      return await cellColorsFromPng(png, 1, cal.cells);
+    } on Object {
+      return const {};
+    }
   }
 
   /// Foto yang sudah disiapkan ([png]) dibaca dengan OCR lokal.
@@ -305,6 +397,7 @@ class ImportSession extends ChangeNotifier {
       );
     }
     final hash = await hashOf(original);
+    final cal = readMonthCalendar(words, name: 'Foto');
     final session = ImportSession._(
       fileName: fileName,
       format: ImportFormat.image,
@@ -317,6 +410,8 @@ class ImportSession extends ChangeNotifier {
       tools: tools,
       ocrSheets: {0},
       imagePng: png,
+      calendars: {0: ?cal},
+      colors: cal == null ? const {} : await _colorsOfPng(png, cal),
     );
     session.duplicateOf = await repository.batchByHash(hash);
     return session;
@@ -340,6 +435,11 @@ class ImportSession extends ChangeNotifier {
       sheets[sheetIndex] = layoutToSheet(words, name: 'Hal $page');
       _parsed = _Parsed(sheets: sheets);
       ocrSheets.add(sheetIndex);
+      final cal = readMonthCalendar(words, name: 'Hal $page');
+      if (cal != null) {
+        _calendars[sheetIndex] = cal;
+        _colors.addAll(await _colorsOfPng(png, cal));
+      }
       _guess();
     } finally {
       ocrRunning = false;
@@ -424,6 +524,11 @@ class ImportSession extends ChangeNotifier {
   void _guess() {
     final s = sheet;
     if (s == null) return;
+    if (calendarPages.isNotEmpty) {
+      mode = TableMode.calendar;
+      tableMapping = guessTableMapping(s);
+      return;
+    }
     final roster = guessRosterMapping(s);
     if (roster != null) {
       mode = TableMode.roster;
@@ -474,6 +579,11 @@ class ImportSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setCalendarMapping(CalendarMapping m) {
+    calendarMapping = m;
+    notifyListeners();
+  }
+
   void setIcsOptions({
     DateTime? rangeStart,
     Category? category,
@@ -509,9 +619,24 @@ class ImportSession extends ChangeNotifier {
       case _:
         final s = sheet;
         if (s == null) return const CandidateBuild(candidates: []);
-        return mode == TableMode.roster
-            ? buildRosterSheetCandidates(s, rosterMapping, zoneLabel: zoneLabel)
-            : buildTableCandidates(s, tableMapping, zoneLabel: zoneLabel);
+        return switch (mode) {
+          TableMode.calendar => buildCalendarCandidates(
+            calendarPages,
+            calendarMapping,
+            colors: _colors,
+            zoneLabel: zoneLabel,
+          ),
+          TableMode.roster => buildRosterSheetCandidates(
+            s,
+            rosterMapping,
+            zoneLabel: zoneLabel,
+          ),
+          TableMode.table => buildTableCandidates(
+            s,
+            tableMapping,
+            zoneLabel: zoneLabel,
+          ),
+        };
     }
   }
 
@@ -539,6 +664,13 @@ class ImportSession extends ChangeNotifier {
           tableMapping.isComplete &&
           b.candidates.isEmpty)
         'Tidak ada baris data di bawah baris judul kolom.',
+      if (mode == TableMode.calendar && calendarPages.isEmpty)
+        'Bagian ini bukan kalender bulanan. Pilih halaman lain atau mode '
+            'Tabel.',
+      if (mode == TableMode.calendar &&
+          calendarPages.isNotEmpty &&
+          b.candidates.isEmpty)
+        'Tidak ada kegiatan sejak tanggal mulai. Ubah "Impor mulai".',
     ];
   }
 
@@ -640,6 +772,7 @@ class ImportSession extends ChangeNotifier {
     tableMapping = tableMapping.copyWith(reminder: reminder);
     rosterMapping = rosterMapping.copyWith(reminder: reminder);
     icsReminder = reminder;
+    calendarMapping = calendarMapping.copyWith(reminder: reminder);
     for (final k in edits.keys.toList()) {
       final s = edits[k]!;
       if (!s.allDay) edits[k] = s.copyWith(reminder: reminder);
@@ -660,9 +793,13 @@ class ImportSession extends ChangeNotifier {
       return 'Kalender · mulai ${localKey(icsRangeStart).substring(0, 10)}';
     }
     final s = sheet?.name ?? '';
-    return mode == TableMode.roster
-        ? 'Sheet $s · nama ${rosterMapping.targetName ?? '-'}'
-        : 'Sheet $s';
+    return switch (mode) {
+      TableMode.roster => 'Sheet $s · nama ${rosterMapping.targetName ?? '-'}',
+      TableMode.calendar =>
+        'Kalender bulanan $s · mulai '
+            '${localKey(calendarMapping.from).substring(0, 10)}',
+      TableMode.table => 'Sheet $s',
+    };
   }
 
   /// Menyimpan pilihan sebagai satu kelompok atomik (AC-13).

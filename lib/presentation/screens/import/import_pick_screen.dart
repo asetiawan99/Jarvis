@@ -156,8 +156,7 @@ class ImportPickScreen extends StatelessWidget {
                         title: Text(b.name),
                         subtitle: Text(
                           '${b.sourceName} · ${b.count} kegiatan · '
-                          '${IdFormat.shortDate(b.rangeStart)}–'
-                          '${IdFormat.shortDate(b.rangeEnd)}',
+                          '${IdFormat.shortRange(b.rangeStart, b.rangeEnd)}',
                         ),
                         trailing: b.status == BatchStatus.dibatalkan
                             ? const InfoPill(

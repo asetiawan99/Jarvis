@@ -7,6 +7,7 @@ import '../../../app/import_session.dart';
 import '../../../data/import/csv_reader.dart';
 import '../../../data/sample_import_source.dart';
 import '../../../domain/import/date_text.dart';
+import '../../../domain/import/month_calendar.dart';
 import '../../../domain/import/presets.dart';
 import '../../../domain/import/roster_import.dart';
 import '../../../domain/import/sheet.dart';
@@ -345,17 +346,23 @@ class _ImportSetupScreenState extends State<ImportSetupScreen> {
         const SizedBox(height: AppSpacing.md),
       ],
       SegmentedButton<TableMode>(
-        segments: const [
-          ButtonSegment(
+        segments: [
+          const ButtonSegment(
             value: TableMode.table,
             icon: Icon(Icons.table_rows_outlined),
             label: Text('Tabel', key: Key('import-mode-table')),
           ),
-          ButtonSegment(
+          const ButtonSegment(
             value: TableMode.roster,
             icon: Icon(Icons.view_week_outlined),
             label: Text('Roster', key: Key('import-mode-roster')),
           ),
+          if (s.hasCalendar)
+            const ButtonSegment(
+              value: TableMode.calendar,
+              icon: Icon(Icons.calendar_month_outlined),
+              label: Text('Kalender', key: Key('import-mode-calendar')),
+            ),
         ],
         selected: {s.mode},
         onSelectionChanged: (v) => s.setMode(v.first),
@@ -366,29 +373,181 @@ class _ImportSetupScreenState extends State<ImportSetupScreen> {
         style: Theme.of(context).textTheme.bodySmall
             ?.copyWith(color: AppColors.textMuted),
       ),
-      const SectionTitle('Pratinjau isi'),
-      if (sheet.rowCount == 0)
-        // Halaman scan sebelum OCR: belum ada yang bisa dipetakan.
-        Text(
-          s.sheetNeedsOcr
-              ? 'Belum ada teks. Ketuk "Baca teks (OCR)" di atas.'
-              : 'Bagian ini kosong. Pilih bagian lain.',
-          key: const Key('import-empty-sheet'),
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: AppColors.textMuted),
-        )
+      if (s.mode == TableMode.calendar)
+        ..._calendarSection(context)
       else ...[
-        _SheetPreview(
-          sheet: sheet,
-          headerRow: s.mode == TableMode.table
-              ? s.tableMapping.headerRow
-              : s.rosterMapping.dateRow,
-        ),
-        if (s.mode == TableMode.table)
-          ..._tableMapping(context, sheet)
-        else
-          ..._rosterMapping(context, sheet),
+        const SectionTitle('Pratinjau isi'),
+        if (sheet.rowCount == 0)
+          // Halaman scan sebelum OCR: belum ada yang bisa dipetakan.
+          Text(
+            s.sheetNeedsOcr
+                ? 'Belum ada teks. Ketuk "Baca teks (OCR)" di atas.'
+                : 'Bagian ini kosong. Pilih bagian lain.',
+            key: const Key('import-empty-sheet'),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: AppColors.textMuted),
+          )
+        else ...[
+          _SheetPreview(
+            sheet: sheet,
+            headerRow: s.mode == TableMode.table
+                ? s.tableMapping.headerRow
+                : s.rosterMapping.dateRow,
+          ),
+          if (s.mode == TableMode.table)
+            ..._tableMapping(context, sheet)
+          else
+            ..._rosterMapping(context, sheet),
+        ],
       ],
+    ];
+  }
+
+  // -------------------------------------------------------------- kalender
+
+  List<Widget> _calendarSection(BuildContext context) {
+    final pages = s.calendarPages;
+    final m = s.calendarMapping;
+    final muted = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: AppColors.textMuted);
+    if (pages.isEmpty) {
+      return [
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'Bagian ini bukan kalender bulanan. Pilih halaman lain.',
+          style: muted,
+        ),
+      ];
+    }
+    String monthLabel(MonthCalendarPage p) =>
+        '${IdFormat.monthNames[p.month - 1]} ${p.year}';
+    final entries = [for (final p in pages) ...p.entries];
+    final fromList = entries.where((e) => e.fromList).length;
+    final upcoming = [
+      for (final e in entries)
+        if (!e.dates.last.isBefore(m.from)) e,
+    ];
+    return [
+      const SectionTitle('Isi kalender'),
+      SectionCard(
+        children: [
+          DetailRow(
+            icon: Icons.calendar_month_outlined,
+            label: 'Bulan',
+            value: pages.length == 1
+                ? monthLabel(pages.single)
+                : '${monthLabel(pages.first)} – ${monthLabel(pages.last)} '
+                      '(${pages.length} halaman)',
+          ),
+          DetailRow(
+            key: const Key('import-cal-count'),
+            icon: Icons.event_note_outlined,
+            label: 'Kegiatan terbaca',
+            value:
+                '${entries.length - fromList} di kotak · '
+                '$fromList di daftar samping',
+          ),
+          if (s.holidayCount > 0)
+            DetailRow(
+              icon: Icons.beach_access_outlined,
+              label: 'Kotak merah (libur)',
+              value: '${s.holidayCount} tanggal',
+            ),
+          DetailRow(
+            key: const Key('import-cal-start'),
+            icon: Icons.date_range_outlined,
+            label: 'Impor mulai',
+            value: IdFormat.date(m.from),
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: m.from,
+                firstDate: DateTime(m.from.year - 3),
+                lastDate: DateTime(m.from.year + 3),
+              );
+              if (picked != null) {
+                s.setCalendarMapping(m.copyWith(from: picked));
+              }
+            },
+          ),
+        ],
+      ),
+      if (pages.any((p) => p.yearGuessed)) ...[
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Tahun tidak tertulis di sebagian halaman; dianggap tahun '
+          'halaman sebelumnya atau tahun ini.',
+          style: muted,
+        ),
+      ],
+      const SizedBox(height: AppSpacing.md),
+      const NoticeBanner(
+        icon: Icons.grid_view_outlined,
+        background: AppColors.lavender,
+        foreground: AppColors.primaryDeep,
+        message:
+            'Susunan kalender ditebak dari posisi tulisan. Kegiatan yang '
+            'melebar beberapa kotak dibuat per hari. Cocokkan dengan '
+            '"Lihat sumber"; kegiatan dari daftar di samping kalender tidak '
+            'dicentang otomatis.',
+      ),
+      const SectionTitle('Contoh hasil baca'),
+      if (upcoming.isEmpty)
+        Text('Tidak ada kegiatan sejak tanggal mulai.', style: muted)
+      else
+        SectionCard(
+          children: [
+            for (final e in upcoming.take(6))
+              DetailRow(
+                icon: e.fromList
+                    ? Icons.format_list_bulleted
+                    : Icons.event_outlined,
+                label: e.dates.length == 1
+                    ? calendarDateLabel(e.dates.first)
+                    : '${calendarDateLabel(e.dates.first)}–'
+                          '${calendarDateLabel(e.dates.last)}',
+                value: e.title,
+              ),
+          ],
+        ),
+      const SectionTitle('Untuk semua kegiatan'),
+      _categoryDropdown(
+        key: const Key('import-cal-category'),
+        value: m.category,
+        onChanged: (c) => s.setCalendarMapping(m.copyWith(category: c)),
+      ),
+      const SizedBox(height: AppSpacing.md),
+      DropdownButtonFormField<int?>(
+        key: const Key('import-cal-time'),
+        isExpanded: true,
+        initialValue: m.startMinutes,
+        decoration: const InputDecoration(labelText: 'Waktu kegiatan'),
+        items: [
+          const DropdownMenuItem<int?>(
+            child: Text('Seharian (tanpa notifikasi)'),
+          ),
+          for (final h in const [5, 6, 7, 8, 12, 13, 16, 19])
+            DropdownMenuItem<int?>(
+              value: h * 60,
+              child: Text('Mulai pukul ${h.toString().padLeft(2, '0')}.00'),
+            ),
+        ],
+        onChanged: (v) =>
+            s.setCalendarMapping(m.copyWith(startMinutes: () => v)),
+      ),
+      if (m.startMinutes != null) ...[
+        const SizedBox(height: AppSpacing.md),
+        _reminderDropdown(
+          value: m.reminder,
+          onChanged: (r) => s.setCalendarMapping(m.copyWith(reminder: r)),
+        ),
+      ],
+      const SizedBox(height: AppSpacing.sm),
+      Text(
+        'Kegiatan yang jamnya tertulis di kotak (mis. 08.00-10.00) memakai '
+        'jam itu dengan pengingat yang dipilih.',
+        style: muted,
+      ),
     ];
   }
 

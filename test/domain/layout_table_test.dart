@@ -109,4 +109,29 @@ void main() {
     final words = wordsFromChars(text, rects, pageHeight: 800);
     expect(words.map((w) => w.text), ['09.00-10.30']);
   });
+
+  test('huruf renggang + spasi buatan pembaca PDF tetap satu kata', () {
+    // "RAPAT EVENT" dengan tracking 4 pt; pembaca menyisipkan spasi palsu
+    // di "EVE NT" (celah sama dengan huruf lain), spasi asli lebih lebar.
+    const text = 'RAPAT EVE NT Bagi Rapor';
+    // Lebar tambahan tiap spasi: asli (6), buatan (0), kolom lain (40),
+    // spasi biasa teks rapat (3).
+    const spaceExtra = [6.0, 0.0, 40.0, 3.0];
+    final rects = <({double left, double top, double right, double bottom})>[];
+    var x = 0.0;
+    var spaces = 0;
+    for (var i = 0; i < text.length; i++) {
+      final ch = text[i];
+      final small = i >= 13;
+      if (ch == ' ') {
+        rects.add((left: x, top: 790.0, right: x, bottom: 780.0));
+        x += spaceExtra[spaces++];
+        continue;
+      }
+      rects.add((left: x, top: 790.0, right: x + 6, bottom: 780.0));
+      x += 6 + (small ? 0.5 : 4);
+    }
+    final words = wordsFromChars(text, rects, pageHeight: 800);
+    expect(words.map((w) => w.text), ['RAPAT', 'EVENT', 'Bagi', 'Rapor']);
+  });
 }
