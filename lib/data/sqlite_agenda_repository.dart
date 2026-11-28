@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart' show ChangeNotifier;
@@ -9,6 +10,7 @@ import '../domain/import_models.dart';
 import '../domain/models.dart';
 import '../domain/recurrence.dart';
 import '../domain/reminder_ports.dart';
+import '../domain/spec_json.dart';
 
 /// Repository agenda yang menyimpan data di SQLite (PRD §15).
 ///
@@ -570,6 +572,8 @@ class SqliteAgendaRepository extends ChangeNotifier
     rangeEnd: parseLocalKey(r['range_end']! as String),
     count: r['count']! as int,
     status: BatchStatus.values.byName(r['status']! as String),
+    fileHash: r['file_hash'] as String?,
+    sourceDetail: (r['source_detail'] as String?) ?? '',
   );
 
   static Map<String, Object?> _batchRow(ImportBatch b) => {
@@ -582,6 +586,8 @@ class SqliteAgendaRepository extends ChangeNotifier
     'range_end': localKey(b.rangeEnd),
     'count': b.count,
     'status': b.status.name,
+    'file_hash': b.fileHash,
+    'source_detail': b.sourceDetail,
   };
 
   @override
@@ -613,7 +619,7 @@ class SqliteAgendaRepository extends ChangeNotifier
 
   @override
   Future<ImportBatch> commitImport(ImportPlan plan) async {
-    if (plan.candidates.isEmpty) {
+    if (plan.candidates.isEmpty && plan.removedSourceKeys.isEmpty) {
       throw ArgumentError('Tidak ada kandidat yang dipilih.');
     }
     // Validasi seluruh kandidat dulu: gagal satu, tidak ada yang tersimpan.
@@ -624,26 +630,155 @@ class SqliteAgendaRepository extends ChangeNotifier
       }
     }
     final batch = await _db.transaction((txn) async {
-      final batchId = _newId('b');
-      for (final c in plan.candidates) {
-        await _create(txn, c.spec, batchId: batchId);
+      final now = _clock.now();
+      final String batchId;
+      ImportBatch? existing;
+      if (plan.isUpdate) {
+        batchId = plan.updateBatchId!;
+        final rows = await txn.query(
+          'import_batches',
+          where: 'id = ?',
+          whereArgs: [batchId],
+        );
+        if (rows.isEmpty) throw StateError('Kelompok impor tidak ditemukan.');
+        existing = _batchFrom(rows.first);
+      } else {
+        batchId = _newId('b');
       }
-      final starts = plan.candidates.map((c) => c.spec.start).toList()..sort();
-      final b = ImportBatch(
-        id: batchId,
-        name: plan.batchName,
-        sourceName: plan.sourceName,
-        format: plan.format,
-        importedAt: _clock.now(),
-        rangeStart: dateOnly(starts.first),
-        rangeEnd: dateOnly(starts.last),
-        count: plan.candidates.length,
+      final records = {
+        for (final r in await txn.query(
+          'import_records',
+          where: 'batch_id = ?',
+          whereArgs: [batchId],
+        ))
+          r['source_key']! as String: r,
+      };
+      final replace =
+          plan.isUpdate && plan.updateMode == BatchUpdateMode.replaceUnfinished;
+
+      Future<void> cancelEvent(String eventId) => txn.update(
+        'occurrences',
+        {
+          'status': OccurrenceStatus.dibatalkan.name,
+          'updated_at': localKey(now),
+        },
+        where: 'event_id = ? AND status = ?',
+        whereArgs: [eventId, OccurrenceStatus.aktif.name],
       );
-      await txn.insert('import_batches', _batchRow(b));
+
+      Future<void> record(ImportCandidate c, String eventId) =>
+          txn.insert('import_records', {
+            'batch_id': batchId,
+            'source_key': c.sourceKey,
+            'location': c.sourceLocation,
+            'event_id': eventId,
+            'spec': jsonEncode(SpecJson.encode(c.spec)),
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
+
+      for (final c in plan.candidates) {
+        final old = records[c.sourceKey];
+        if (old != null) {
+          // Sudah pernah diimpor: hanya diganti pada mode "ganti".
+          if (!replace || c.status == CandidateStatus.sama) continue;
+          await cancelEvent(old['event_id']! as String);
+        }
+        final first = await _create(txn, c.spec, batchId: batchId);
+        await record(c, first.eventId);
+      }
+      if (replace) {
+        for (final key in plan.removedSourceKeys) {
+          final old = records[key];
+          if (old != null) await cancelEvent(old['event_id']! as String);
+        }
+      }
+
+      final span = await txn.rawQuery(
+        'SELECT MIN(start_local) AS a, MAX(start_local) AS b, '
+        'COUNT(DISTINCT event_id) AS n FROM occurrences '
+        'WHERE batch_id = ? AND status != ?',
+        [batchId, OccurrenceStatus.dibatalkan.name],
+      );
+      final a = span.first['a'] as String?;
+      final bKey = span.first['b'] as String?;
+      final count = (span.first['n'] as int?) ?? 0;
+      final starts = plan.candidates.map((c) => c.spec.start).toList()..sort();
+      final rangeStart = a != null
+          ? dateOnly(parseLocalKey(a))
+          : dateOnly(starts.isEmpty ? now : starts.first);
+      final rangeEnd = bKey != null
+          ? dateOnly(parseLocalKey(bKey))
+          : dateOnly(starts.isEmpty ? now : starts.last);
+      final b = existing == null
+          ? ImportBatch(
+              id: batchId,
+              name: plan.batchName,
+              sourceName: plan.sourceName,
+              format: plan.format,
+              importedAt: now,
+              rangeStart: rangeStart,
+              rangeEnd: rangeEnd,
+              count: count,
+              fileHash: plan.fileHash,
+              sourceDetail: plan.sourceDetail,
+            )
+          : existing.copyWith(
+              importedAt: now,
+              rangeStart: rangeStart,
+              rangeEnd: rangeEnd,
+              count: count,
+              fileHash: plan.fileHash,
+            );
+      await txn.insert(
+        'import_batches',
+        _batchRow(b),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
       return b;
     });
     notifyListeners();
     return batch;
+  }
+
+  @override
+  Future<ImportBatch?> batchByHash(String fileHash) async {
+    final rows = await _db.query(
+      'import_batches',
+      where: 'file_hash = ? AND status = ?',
+      whereArgs: [fileHash, BatchStatus.aktif.name],
+      orderBy: 'imported_at DESC',
+      limit: 1,
+    );
+    return rows.isEmpty ? null : _batchFrom(rows.first);
+  }
+
+  @override
+  Future<List<ImportRecord>> importRecords(String batchId) async {
+    final rows = await _db.rawQuery(
+      'SELECT r.*, e.revision AS revision, '
+      '(SELECT COUNT(*) FROM occurrences o WHERE o.event_id = r.event_id '
+      ' AND o.is_exception = 1) AS exceptions, '
+      '(SELECT COUNT(*) FROM occurrences o WHERE o.event_id = r.event_id '
+      ' AND o.status != ?) AS alive '
+      'FROM import_records r LEFT JOIN events e ON e.id = r.event_id '
+      'WHERE r.batch_id = ?',
+      [OccurrenceStatus.dibatalkan.name, batchId],
+    );
+    return [
+      for (final r in rows)
+        ImportRecord(
+          batchId: batchId,
+          sourceKey: r['source_key']! as String,
+          location: r['location']! as String,
+          eventId: r['event_id']! as String,
+          spec: SpecJson.decode(
+            (jsonDecode(r['spec']! as String) as Map).cast<String, Object?>(),
+          ),
+          editedLocally:
+              ((r['revision'] as int?) ?? 1) > 1 ||
+              ((r['exceptions'] as int?) ?? 0) > 0,
+          active: ((r['alive'] as int?) ?? 0) > 0,
+        ),
+    ];
   }
 
   @override

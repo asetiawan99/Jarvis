@@ -79,8 +79,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Andi').last);
     await tester.pumpAndSettle();
+    await scrollTo(tester, find.byKey(const Key('import-preset-use')));
+    await tester.tap(find.byKey(const Key('import-preset-use')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('preset-contoh')));
+    await tester.pumpAndSettle();
+    // Tunggu snackbar "Preset dipakai" hilang agar tidak menutupi tombol.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.byKey(const Key('import-next')));
+    await tester.tap(find.byKey(const Key('import-next')));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'pratinjau');
-    await scrollTo(tester, find.byKey(const Key('import-commit')));
     await tester.tap(find.byKey(const Key('import-commit')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('confirm-ok')));

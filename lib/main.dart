@@ -9,6 +9,7 @@ import 'app/bootstrap.dart';
 import 'app/chat_controller.dart';
 import 'app/notification_responder.dart';
 import 'data/backup_service.dart';
+import 'data/import/sqlite_import_preset_store.dart';
 import 'data/settings_store.dart';
 import 'data/sqlite_chat_store.dart';
 import 'domain/clock.dart';
@@ -37,6 +38,7 @@ Future<void> main() async {
     ),
     reminders: reminders,
     controls: PlatformReminderControls(core.gateway),
+    importPresets: SqliteImportPresetStore(core.db, clock),
     backup: BackupService(
       db: core.db,
       clock: clock,

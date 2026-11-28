@@ -10,6 +10,7 @@ import '../../components/repo_query.dart';
 import '../../components/state_views.dart';
 import '../../format/id_format.dart';
 import '../../theme/tokens.dart';
+import 'import_flow.dart';
 import 'import_result_screen.dart';
 
 /// UI-10 Kelompok impor.
@@ -84,7 +85,6 @@ class ImportBatchScreen extends StatelessWidget {
                 background: AppColors.lavender,
                 foreground: AppColors.primaryDeep,
               ),
-            const SampleDataBadge(),
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
@@ -95,6 +95,12 @@ class ImportBatchScreen extends StatelessWidget {
               label: 'Sumber',
               value: '${batch.sourceName} (${batch.format.label})',
             ),
+            if (batch.sourceDetail.isNotEmpty)
+              DetailRow(
+                icon: Icons.table_view_outlined,
+                label: 'Bagian',
+                value: batch.sourceDetail,
+              ),
             DetailRow(
               icon: Icons.date_range_outlined,
               label: 'Cakupan',
@@ -116,16 +122,17 @@ class ImportBatchScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpacing.md),
-        const SectionCard(
-          children: [
-            DetailRow(
-              icon: Icons.sync_alt,
-              label: 'Perbarui dari file baru',
-              value: 'Tahap C',
-              enabled: false,
-            ),
-          ],
-        ),
+        if (!cancelled)
+          SectionCard(
+            children: [
+              DetailRow(
+                key: const Key('batch-update'),
+                icon: Icons.sync_alt,
+                label: 'Perbarui dari file baru',
+                onTap: () => pickAndOpenImport(context, updateTarget: batch),
+              ),
+            ],
+          ),
         if (!cancelled && active > 0) ...[
           const SizedBox(height: AppSpacing.md),
           OutlinedButton.icon(

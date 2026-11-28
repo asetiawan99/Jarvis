@@ -256,9 +256,13 @@ class SampleAgendaRepository extends ChangeNotifier
       _occurrences.values.where((o) => o.batchId == batchId).toList()
         ..sort((a, b) => a.start.compareTo(b.start));
 
+  /// Catatan sumber per kelompok: kunci sumber → (event, isi saat impor).
+  final Map<String, Map<String, ({String eventId, ImportCandidate source})>>
+  _records = {};
+
   @override
   Future<ImportBatch> commitImport(ImportPlan plan) async {
-    if (plan.candidates.isEmpty) {
+    if (plan.candidates.isEmpty && plan.removedSourceKeys.isEmpty) {
       throw ArgumentError('Tidak ada kandidat yang dipilih.');
     }
     // Validasi seluruh kandidat dulu: gagal satu, tidak ada yang tersimpan.
@@ -268,24 +272,107 @@ class SampleAgendaRepository extends ChangeNotifier
         throw ArgumentError('${c.sourceLocation}: ${v.errors.values.first}');
       }
     }
-    final batchId = _id('b');
-    for (final c in plan.candidates) {
-      _createSilently(c.spec, batchId: batchId);
+    final existing = plan.isUpdate ? _batches[plan.updateBatchId] : null;
+    if (plan.isUpdate && existing == null) {
+      throw StateError('Kelompok impor tidak ditemukan.');
     }
-    final starts = plan.candidates.map((c) => c.spec.start).toList()..sort();
-    final batch = ImportBatch(
-      id: batchId,
-      name: plan.batchName,
-      sourceName: plan.sourceName,
-      format: plan.format,
-      importedAt: _clock.now(),
-      rangeStart: dateOnly(starts.first),
-      rangeEnd: dateOnly(starts.last),
-      count: plan.candidates.length,
-    );
+    final batchId = existing?.id ?? _id('b');
+    final records = _records.putIfAbsent(batchId, () => {});
+    final replace =
+        plan.isUpdate && plan.updateMode == BatchUpdateMode.replaceUnfinished;
+
+    void cancelEvent(String eventId) {
+      for (final o in _occurrences.values.toList()) {
+        if (o.eventId == eventId && o.isActive) {
+          _occurrences[o.id] = o.copyWith(status: OccurrenceStatus.dibatalkan);
+        }
+      }
+    }
+
+    for (final c in plan.candidates) {
+      final old = records[c.sourceKey];
+      if (old != null) {
+        if (!replace || c.status == CandidateStatus.sama) continue;
+        cancelEvent(old.eventId);
+      }
+      final first = _createSilently(c.spec, batchId: batchId);
+      records[c.sourceKey] = (eventId: first.eventId, source: c);
+    }
+    if (replace) {
+      for (final key in plan.removedSourceKeys) {
+        final old = records[key];
+        if (old != null) cancelEvent(old.eventId);
+      }
+    }
+    final alive =
+        _occurrences.values
+            .where(
+              (o) =>
+                  o.batchId == batchId &&
+                  o.status != OccurrenceStatus.dibatalkan,
+            )
+            .toList()
+          ..sort((a, b) => a.start.compareTo(b.start));
+    final now = _clock.now();
+    final eventCount = {for (final o in alive) o.eventId}.length;
+    final rangeStart = dateOnly(alive.isEmpty ? now : alive.first.start);
+    final rangeEnd = dateOnly(alive.isEmpty ? now : alive.last.start);
+    final batch = existing == null
+        ? ImportBatch(
+            id: batchId,
+            name: plan.batchName,
+            sourceName: plan.sourceName,
+            format: plan.format,
+            importedAt: now,
+            rangeStart: rangeStart,
+            rangeEnd: rangeEnd,
+            count: eventCount,
+            fileHash: plan.fileHash,
+            sourceDetail: plan.sourceDetail,
+          )
+        : existing.copyWith(
+            importedAt: now,
+            rangeStart: rangeStart,
+            rangeEnd: rangeEnd,
+            count: eventCount,
+            fileHash: plan.fileHash,
+          );
     _batches[batchId] = batch;
     notifyListeners();
     return batch;
+  }
+
+  @override
+  Future<ImportBatch?> batchByHash(String fileHash) async {
+    for (final b in _batches.values) {
+      if (b.fileHash == fileHash && b.status == BatchStatus.aktif) return b;
+    }
+    return null;
+  }
+
+  @override
+  Future<List<ImportRecord>> importRecords(String batchId) async {
+    final records = _records[batchId] ?? const {};
+    return [
+      for (final e in records.entries)
+        ImportRecord(
+          batchId: batchId,
+          sourceKey: e.key,
+          location: e.value.source.sourceLocation,
+          eventId: e.value.eventId,
+          spec: e.value.source.spec,
+          editedLocally:
+              (_events[e.value.eventId]?.revision ?? 1) > 1 ||
+              _occurrences.values.any(
+                (o) => o.eventId == e.value.eventId && o.isException,
+              ),
+          active: _occurrences.values.any(
+            (o) =>
+                o.eventId == e.value.eventId &&
+                o.status != OccurrenceStatus.dibatalkan,
+          ),
+        ),
+    ];
   }
 
   @override

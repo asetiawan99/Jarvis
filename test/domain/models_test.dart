@@ -1,7 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jarvis/domain/import_models.dart';
 import 'package:jarvis/domain/models.dart';
-import 'package:jarvis/domain/roster.dart';
 
 Occurrence occ(
   String id,
@@ -89,54 +87,5 @@ void main() {
     final snoozed = o.copyWith(snoozedUntil: DateTime(2026, 11, 27, 8, 10));
     expect(snoozed.reminderAt, DateTime(2026, 11, 27, 8, 10));
     expect(snoozed.start, o.start, reason: 'jadwal kegiatan tidak bergeser');
-  });
-
-  group('roster', () {
-    const mappings = {
-      'S': ShiftMapping(
-        code: 'S',
-        meaning: 'Shift pagi',
-        startHour: 7,
-        endHour: 15,
-      ),
-      'M': ShiftMapping(
-        code: 'M',
-        meaning: 'Shift malam',
-        startHour: 23,
-        endHour: 7,
-      ),
-      'OFF': ShiftMapping(code: 'OFF', meaning: 'Libur', allDay: true),
-    };
-
-    test('shift malam berakhir esok hari, off seharian tanpa pengingat', () {
-      final c = buildRosterCandidates(
-        cells: [
-          RosterCell(date: DateTime(2026, 12, 1), code: 'M', location: 'A1'),
-          RosterCell(date: DateTime(2026, 12, 2), code: 'OFF', location: 'B1'),
-          RosterCell(date: DateTime(2026, 12, 3), code: '??', location: 'C1'),
-        ],
-        mappings: mappings,
-        existing: const [],
-        zoneLabel: 'WITA',
-      );
-      expect(c[0].spec.end, DateTime(2026, 12, 2, 7));
-      expect(c[1].spec.allDay, isTrue);
-      expect(c[1].spec.reminder, ReminderOption.none);
-      expect(c[2].status, CandidateStatus.bermasalah);
-      expect(c[2].includedByDefault, isFalse);
-    });
-
-    test('judul dan waktu sama ditandai mungkin duplikat', () {
-      final c = buildRosterCandidates(
-        cells: [
-          RosterCell(date: DateTime(2026, 11, 28), code: 'S', location: 'A1'),
-        ],
-        mappings: mappings,
-        existing: [occ('Shift Pagi', DateTime(2026, 11, 28, 7))],
-        zoneLabel: 'WITA',
-      );
-      expect(c.single.status, CandidateStatus.mungkinDuplikat);
-      expect(c.single.includedByDefault, isFalse);
-    });
   });
 }

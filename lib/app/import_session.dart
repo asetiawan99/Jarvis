@@ -1,0 +1,513 @@
+import 'dart:isolate';
+import 'dart:typed_data';
+
+import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart' show ChangeNotifier;
+
+import '../data/import/csv_reader.dart';
+import '../data/import/ics_time.dart';
+import '../data/import/xlsx_reader.dart';
+import '../domain/agenda_repository.dart';
+import '../domain/clock.dart';
+import '../domain/import/classify.dart';
+import '../domain/import/file_check.dart';
+import '../domain/import/ics.dart';
+import '../domain/import/ics_import.dart';
+import '../domain/import/roster_import.dart';
+import '../domain/import/sheet.dart';
+import '../domain/import/table_import.dart';
+import '../domain/import_models.dart';
+import '../domain/models.dart';
+
+/// Cara membaca isi tabel.
+enum TableMode {
+  table('Tabel (satu kegiatan per baris)'),
+  roster('Roster mendatar (tanggal di kolom)');
+
+  const TableMode(this.label);
+  final String label;
+}
+
+class ImportOpenException implements Exception {
+  const ImportOpenException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Isi file yang sudah dibaca (hasil isolate).
+class _Parsed {
+  const _Parsed({this.sheets = const [], this.events = const [], this.csv});
+
+  final List<SourceSheet> sheets;
+  final List<IcsEvent> events;
+  final CsvReadResult? csv;
+}
+
+_Parsed _parse(
+  ImportFormat format,
+  Uint8List bytes,
+  String name,
+  TextEncodingChoice encoding,
+  CsvDelimiter delimiter,
+) {
+  switch (format) {
+    case ImportFormat.xlsx:
+      return _Parsed(sheets: const XlsxReader().read(bytes));
+    case ImportFormat.csv:
+      final r = const CsvReader().read(
+        bytes,
+        sheetName: name,
+        encoding: encoding,
+        delimiter: delimiter,
+      );
+      return _Parsed(sheets: [r.sheet], csv: r);
+    case ImportFormat.ics:
+      final (text, _) = CsvReader.decode(bytes, TextEncodingChoice.auto);
+      return _Parsed(events: parseIcs(text));
+    case _:
+      throw const ImportOpenException('Format ini menyusul di Tahap C-2.');
+  }
+}
+
+/// Satu sesi impor dari pilih file sampai simpan (UI-07..UI-09).
+/// Membatalkan sebelum [commit] tidak membuat kegiatan apa pun (AC-13).
+class ImportSession extends ChangeNotifier {
+  ImportSession._({
+    required this.fileName,
+    required this.format,
+    required this.fileHash,
+    required this.clock,
+    required this.repository,
+    required String deviceZone,
+    this._bytes,
+    this._parsed = const _Parsed(),
+  }) : _toLocal = deviceZone.isEmpty ? icsWallTime : icsConverter(deviceZone) {
+    final now = clock.now();
+    icsRangeStart = DateTime(now.year, now.month, now.day);
+    batchName = _defaultBatchName();
+    _guess();
+  }
+
+  final String fileName;
+  final ImportFormat format;
+  final String fileHash;
+  final Clock clock;
+  final AgendaRepository repository;
+  final Uint8List? _bytes;
+  final IcsTimeConverter _toLocal;
+  _Parsed _parsed;
+
+  // ------------------------------------------------------------- pembukaan
+
+  /// Memeriksa dan membaca file di isolate terpisah agar UI tidak membeku.
+  static Future<ImportSession> open({
+    required String fileName,
+    required Uint8List bytes,
+    required Clock clock,
+    required AgendaRepository repository,
+    String deviceZone = '',
+  }) async {
+    final check = checkImportFile(fileName, bytes);
+    if (!check.accepted) throw ImportOpenException(check.rejection!);
+    final format = check.format!;
+    final hash = await Sha256().hash(bytes);
+    final hex = hash.bytes
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join();
+    _Parsed parsed;
+    try {
+      parsed = await Isolate.run(
+        () => _parse(
+          format,
+          bytes,
+          fileName,
+          TextEncodingChoice.auto,
+          CsvDelimiter.auto,
+        ),
+      );
+    } on ImportOpenException {
+      rethrow;
+    } on XlsxReadException catch (e) {
+      throw ImportOpenException(e.message);
+    } on IcsParseException catch (e) {
+      throw ImportOpenException(e.message);
+    } on Object {
+      throw const ImportOpenException(
+        'File tidak bisa dibaca. Pastikan file tidak rusak.',
+      );
+    }
+    if (format != ImportFormat.ics && parsed.sheets.every((s) => s.isEmpty)) {
+      throw const ImportOpenException('File tidak berisi data.');
+    }
+    if (format == ImportFormat.ics && parsed.events.isEmpty) {
+      throw const ImportOpenException('Kalender tidak berisi kegiatan.');
+    }
+    final session = ImportSession._(
+      fileName: fileName,
+      format: format,
+      fileHash: hex,
+      clock: clock,
+      repository: repository,
+      deviceZone: deviceZone,
+      bytes: bytes,
+      parsed: parsed,
+    );
+    session.duplicateOf = await repository.batchByHash(hex);
+    session.encoding = parsed.csv?.encoding ?? TextEncodingChoice.auto;
+    session.delimiter = parsed.csv?.delimiter ?? CsvDelimiter.auto;
+    return session;
+  }
+
+  /// Sesi dari tabel yang sudah ada di memori (file contoh di aplikasi).
+  static ImportSession fromSheets({
+    required String fileName,
+    required List<SourceSheet> sheets,
+    required Clock clock,
+    required AgendaRepository repository,
+    String hash = '',
+  }) => ImportSession._(
+    fileName: fileName,
+    format: ImportFormat.xlsx,
+    fileHash: hash,
+    clock: clock,
+    repository: repository,
+    deviceZone: '',
+    parsed: _Parsed(sheets: sheets),
+  );
+
+  // ----------------------------------------------------------------- state
+
+  /// Kelompok aktif dari file yang identik (PRD §14).
+  ImportBatch? duplicateOf;
+
+  /// Kelompok yang diperbarui; null = kelompok baru.
+  ImportBatch? updateTarget;
+  BatchUpdateMode updateMode = BatchUpdateMode.replaceUnfinished;
+
+  late String batchName;
+
+  List<SourceSheet> get sheets => _parsed.sheets;
+  int sheetIndex = 0;
+  SourceSheet? get sheet => sheets.isEmpty ? null : sheets[sheetIndex];
+
+  TableMode mode = TableMode.table;
+  TableMapping tableMapping = const TableMapping();
+  RosterMapping rosterMapping = const RosterMapping();
+
+  TextEncodingChoice encoding = TextEncodingChoice.auto;
+  CsvDelimiter delimiter = CsvDelimiter.auto;
+
+  List<IcsEvent> get icsEvents => _parsed.events;
+  late DateTime icsRangeStart;
+  Category icsCategory = Category.pribadi;
+  ReminderOption icsReminder = ReminderOption.atStart;
+
+  CandidateBuild build = const CandidateBuild(candidates: []);
+  List<ImportCandidate> candidates = const [];
+
+  /// Kegiatan kelompok lama yang tidak ada di file baru.
+  List<ImportRecord> missing = const [];
+
+  /// Kunci sumber yang dicentang untuk disimpan.
+  final Set<String> selected = {};
+
+  /// Kunci sumber hilang yang dicentang untuk dibatalkan.
+  final Set<String> removeMissing = {};
+
+  /// Perbaikan pengguna per kunci sumber.
+  final Map<String, EventSpec> edits = {};
+
+  bool refreshing = false;
+
+  String _defaultBatchName() {
+    final dot = fileName.lastIndexOf('.');
+    return dot > 0 ? fileName.substring(0, dot) : fileName;
+  }
+
+  void _guess() {
+    final s = sheet;
+    if (s == null) return;
+    final roster = guessRosterMapping(s);
+    if (roster != null) {
+      mode = TableMode.roster;
+      rosterMapping = roster.copyWith(codes: rosterMapping.codes);
+    } else {
+      mode = TableMode.table;
+    }
+    tableMapping = guessTableMapping(s);
+  }
+
+  // -------------------------------------------------------------- pengubah
+
+  Future<void> setCsvOptions({
+    TextEncodingChoice? encoding,
+    CsvDelimiter? delimiter,
+  }) async {
+    final bytes = _bytes;
+    if (bytes == null || format != ImportFormat.csv) return;
+    this.encoding = encoding ?? this.encoding;
+    this.delimiter = delimiter ?? this.delimiter;
+    final e = this.encoding;
+    final d = this.delimiter;
+    _parsed = await Isolate.run(() => _parse(format, bytes, fileName, e, d));
+    this.encoding = _parsed.csv!.encoding;
+    this.delimiter = _parsed.csv!.delimiter;
+    tableMapping = guessTableMapping(sheet!);
+    notifyListeners();
+  }
+
+  void selectSheet(int index) {
+    sheetIndex = index;
+    _guess();
+    notifyListeners();
+  }
+
+  void setMode(TableMode m) {
+    mode = m;
+    notifyListeners();
+  }
+
+  void setTableMapping(TableMapping m) {
+    tableMapping = m;
+    notifyListeners();
+  }
+
+  void setRosterMapping(RosterMapping m) {
+    rosterMapping = m;
+    notifyListeners();
+  }
+
+  void setIcsOptions({
+    DateTime? rangeStart,
+    Category? category,
+    ReminderOption? reminder,
+  }) {
+    icsRangeStart = rangeStart ?? icsRangeStart;
+    icsCategory = category ?? icsCategory;
+    icsReminder = reminder ?? icsReminder;
+    notifyListeners();
+  }
+
+  // -------------------------------------------------------- penyusunan
+
+  String get zoneLabel => clock.zoneLabel;
+
+  CandidateBuild _buildRaw() {
+    switch (format) {
+      case ImportFormat.ics:
+        return buildIcsCandidates(
+          icsEvents,
+          rangeStart: icsRangeStart,
+          rangeEnd: DateTime(
+            icsRangeStart.year + 1,
+            icsRangeStart.month,
+            icsRangeStart.day,
+          ),
+          sourceName: fileName,
+          toLocal: _toLocal,
+          category: icsCategory,
+          reminder: icsReminder,
+          zoneLabel: zoneLabel,
+        );
+      case _:
+        final s = sheet;
+        if (s == null) return const CandidateBuild(candidates: []);
+        return mode == TableMode.roster
+            ? buildRosterSheetCandidates(s, rosterMapping, zoneLabel: zoneLabel)
+            : buildTableCandidates(s, tableMapping, zoneLabel: zoneLabel);
+    }
+  }
+
+  /// Hal yang masih wajib diputuskan sebelum pratinjau (kosong = siap).
+  List<String> get pendingDecisions {
+    final b = _buildRaw();
+    return [
+      if (format != ImportFormat.ics &&
+          mode == TableMode.table &&
+          !tableMapping.isComplete)
+        'Pilih kolom judul dan kolom tanggal.',
+      if (format != ImportFormat.ics &&
+          mode == TableMode.roster &&
+          (rosterMapping.targetName ?? '').isEmpty)
+        'Pilih nama target (nama orang lain tidak diimpor).',
+      if (b.needsDateOrder) 'Pilih urutan tanggal (hari/bulan).',
+      if (b.needsYear) 'Pilih tahun (dan bulan) untuk tanggal tanpa tahun.',
+      if (format != ImportFormat.ics &&
+          mode == TableMode.roster &&
+          (rosterMapping.targetName ?? '').isNotEmpty &&
+          b.candidates.isEmpty)
+        'Nama target tidak punya kode di baris tanggal ini.',
+      if (format != ImportFormat.ics &&
+          mode == TableMode.table &&
+          tableMapping.isComplete &&
+          b.candidates.isEmpty)
+        'Tidak ada baris data di bawah baris judul kolom.',
+    ];
+  }
+
+  /// Kode roster nama target dan pemetaannya.
+  Set<String> get rosterCodesFound =>
+      sheet == null ? const {} : rosterCodes(sheet!, rosterMapping);
+
+  /// Menyusun ulang kandidat lalu menandai duplikat/perubahan (async).
+  Future<void> refreshCandidates() async {
+    refreshing = true;
+    notifyListeners();
+    build = _buildRaw();
+    final raw = [
+      for (final c in build.candidates)
+        if (edits[c.sourceKey] case final spec?)
+          c.copyWith(
+            spec: spec,
+            status: CandidateStatus.baru,
+            clearProblem: true,
+          )
+        else
+          c,
+    ];
+    final starts = raw.map((c) => c.spec.start).toList()..sort();
+    var existing = <Occurrence>[];
+    if (starts.isNotEmpty) {
+      existing = await repository.occurrencesBetween(
+        DateTime(starts.first.year, starts.first.month, starts.first.day),
+        DateTime(starts.last.year, starts.last.month, starts.last.day + 2),
+      );
+    }
+    final previous = updateTarget == null
+        ? const <ImportRecord>[]
+        : await repository.importRecords(updateTarget!.id);
+    final result = classifyCandidates(
+      raw,
+      existing: existing,
+      previous: previous,
+    );
+    candidates = result.candidates;
+    missing = result.missing;
+    selected
+      ..clear()
+      ..addAll([
+        for (final c in candidates)
+          if (c.includedByDefault) c.sourceKey,
+      ]);
+    removeMissing
+      ..clear()
+      ..addAll([
+        for (final r in missing)
+          if (!r.editedLocally) r.sourceKey,
+      ]);
+    refreshing = false;
+    notifyListeners();
+  }
+
+  void toggle(String sourceKey, bool value) {
+    final c = candidates.firstWhere((c) => c.sourceKey == sourceKey);
+    if (c.blocked) return;
+    if (value) {
+      selected.add(sourceKey);
+    } else {
+      selected.remove(sourceKey);
+    }
+    notifyListeners();
+  }
+
+  void toggleMissing(String sourceKey, bool value) {
+    if (value) {
+      removeMissing.add(sourceKey);
+    } else {
+      removeMissing.remove(sourceKey);
+    }
+    notifyListeners();
+  }
+
+  /// Perbaikan satu baris oleh pengguna (judul, tanggal, jam, dll.).
+  Future<void> applyEdit(String sourceKey, EventSpec spec) async {
+    edits[sourceKey] = spec;
+    await refreshCandidates();
+    selected.add(sourceKey);
+    notifyListeners();
+  }
+
+  /// Pengingat yang sama untuk semua kandidat berjam (pengingat massal).
+  Future<void> setReminderForAll(ReminderOption reminder) async {
+    tableMapping = tableMapping.copyWith(reminder: reminder);
+    rosterMapping = rosterMapping.copyWith(reminder: reminder);
+    icsReminder = reminder;
+    for (final k in edits.keys.toList()) {
+      final s = edits[k]!;
+      if (!s.allDay) edits[k] = s.copyWith(reminder: reminder);
+    }
+    await refreshCandidates();
+  }
+
+  int countOf(CandidateStatus s) =>
+      candidates.where((c) => c.status == s).length;
+
+  List<ImportCandidate> get chosen => [
+    for (final c in candidates)
+      if (selected.contains(c.sourceKey) && !c.blocked) c,
+  ];
+
+  String get sourceDetail {
+    if (format == ImportFormat.ics) {
+      return 'Kalender · mulai ${localKey(icsRangeStart).substring(0, 10)}';
+    }
+    final s = sheet?.name ?? '';
+    return mode == TableMode.roster
+        ? 'Sheet $s · nama ${rosterMapping.targetName ?? '-'}'
+        : 'Sheet $s';
+  }
+
+  /// Menyimpan pilihan sebagai satu kelompok atomik (AC-13).
+  Future<ImportBatch> commit() {
+    final plan = ImportPlan(
+      batchName: batchName.trim().isEmpty ? _defaultBatchName() : batchName,
+      sourceName: fileName,
+      format: format,
+      candidates: chosen,
+      fileHash: fileHash.isEmpty ? null : fileHash,
+      sourceDetail: sourceDetail,
+      updateBatchId: updateTarget?.id,
+      updateMode: updateMode,
+      removedSourceKeys: updateTarget == null
+          ? const []
+          : removeMissing.toList(),
+    );
+    return repository.commitImport(plan);
+  }
+
+  /// Ringkasan isi pemetaan untuk disimpan sebagai preset.
+  Map<String, Object?> presetBody() =>
+      mode == TableMode.roster ? rosterMapping.toJson() : tableMapping.toJson();
+
+  String get presetKind => mode == TableMode.roster ? 'roster' : 'table';
+
+  /// Preset roster membawa arti kode, pengingat, dan urutan tanggal;
+  /// struktur (baris/kolom) tetap dari sheet ini karena tiap file berbeda.
+  /// Preset tabel membawa pemetaan kolom.
+  void applyPreset(Map<String, Object?> body) {
+    if (mode == TableMode.roster) {
+      final p = RosterMapping.fromJson(body);
+      rosterMapping = rosterMapping.copyWith(
+        codes: {...rosterMapping.codes, ...p.codes},
+        reminder: p.reminder,
+        dateOrder: () => p.dateOrder ?? rosterMapping.dateOrder,
+      );
+    } else {
+      final cols = sheet?.columnCount ?? 0;
+      final p = TableMapping.fromJson(body);
+      int? fit(int? c) => c != null && c < cols ? c : null;
+      tableMapping = p.copyWith(
+        titleColumn: () => fit(p.titleColumn),
+        dateColumn: () => fit(p.dateColumn),
+        startColumn: () => fit(p.startColumn),
+        endColumn: () => fit(p.endColumn),
+        categoryColumn: () => fit(p.categoryColumn),
+        noteColumn: () => fit(p.noteColumn),
+      );
+    }
+    notifyListeners();
+  }
+}

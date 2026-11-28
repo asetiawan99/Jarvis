@@ -10,14 +10,14 @@ import '../../components/repo_query.dart';
 import '../../components/state_views.dart';
 import '../../format/id_format.dart';
 import '../../theme/tokens.dart';
-import 'import_review_screen.dart';
+import 'import_flow.dart';
 
 /// UI-07 Impor: pilih file, format didukung, batas, histori kelompok.
 class ImportPickScreen extends StatelessWidget {
   const ImportPickScreen({super.key});
 
-  Future<void> _pickFile(BuildContext context) async {
-    final chosen = await showModalBottomSheet<bool>(
+  Future<void> _choose(BuildContext context) async {
+    final choice = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       builder: (context) => SafeArea(
@@ -33,25 +33,25 @@ class ImportPickScreen extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
-                const NoticeBanner(
-                  icon: Icons.science_outlined,
-                  background: AppColors.warningSoft,
-                  foreground: AppColors.warning,
-                  message:
-                      'Pembacaan file sungguhan dikerjakan di Tahap C. Untuk '
-                      'sekarang gunakan file contoh untuk mencoba alur.',
+                ListTile(
+                  key: const Key('import-device-file'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.folder_open_outlined),
+                  title: const Text('File di HP'),
+                  subtitle: const Text('XLSX, CSV, atau ICS'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.pop(context, 'device'),
                 ),
-                const SizedBox(height: 8),
                 ListTile(
                   key: const Key('import-sample-file'),
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.table_chart_outlined),
                   title: const Text(SampleRosterFile.fileName),
                   subtitle: const Text(
-                    'Roster shift 14 hari · 3 nama · contoh',
+                    'File contoh: roster shift 14 hari · 3 nama',
                   ),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.pop(context, true),
+                  onTap: () => Navigator.pop(context, 'sample'),
                 ),
               ],
             ),
@@ -59,13 +59,12 @@ class ImportPickScreen extends StatelessWidget {
         ),
       ),
     );
-    if (chosen != true || !context.mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        settings: const RouteSettings(name: '/import/review'),
-        builder: (_) => const ImportReviewScreen(),
-      ),
-    );
+    if (!context.mounted) return;
+    if (choice == 'device') {
+      await pickAndOpenImport(context);
+    } else if (choice == 'sample') {
+      await openSampleImport(context);
+    }
   }
 
   @override
@@ -87,7 +86,7 @@ class ImportPickScreen extends StatelessWidget {
             const SizedBox(height: AppSpacing.xl),
             FilledButton.icon(
               key: const Key('import-pick'),
-              onPressed: () => _pickFile(context),
+              onPressed: () => _choose(context),
               icon: const Icon(Icons.folder_open_outlined),
               label: const Text('Pilih file'),
             ),
@@ -111,9 +110,10 @@ class ImportPickScreen extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             const NoticeBanner(
               message:
-                  'Belum didukung: XLS lama, XLSM, HEIC, file berpassword, '
-                  'makro/formula yang harus dijalankan, dan URL kalender. '
-                  'Ekspor dulu ke format di atas.',
+                  'Sekarang: XLSX, CSV, dan ICS. PDF dan foto menyusul di '
+                  'Tahap C-2. Tidak didukung: XLS lama, XLSM, HEIC, file '
+                  'berpassword, dan URL kalender — ekspor dulu ke format di '
+                  'atas. Makro dan formula tidak pernah dijalankan.',
             ),
             const SectionTitle('Batas per sesi'),
             const SectionCard(

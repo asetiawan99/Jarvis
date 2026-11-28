@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/settings_store.dart';
 import '../domain/agenda_repository.dart';
 import '../domain/clock.dart';
+import '../domain/import/presets.dart';
 import 'backup_port.dart';
 import 'chat_controller.dart';
 import 'reminder_controls.dart';
@@ -20,10 +21,12 @@ class AppServices {
     this.reminders,
     this.controls,
     this.backup,
+    ImportPresetStore? importPresets,
     GlobalKey<NavigatorState>? navigatorKey,
     GlobalKey<ScaffoldMessengerState>? messengerKey,
   }) : simulation = simulation ?? SimulationController(),
        chat = chat ?? ChatController(clock: clock, repository: repository),
+       importPresets = importPresets ?? MemoryImportPresetStore(),
        navigatorKey = navigatorKey ?? GlobalKey<NavigatorState>(),
        messengerKey = messengerKey ?? GlobalKey<ScaffoldMessengerState>();
 
@@ -41,6 +44,13 @@ class AppServices {
 
   /// Cadangan dan pulihkan; null bila penyimpanan bukan SQLite.
   final BackupPort? backup;
+
+  /// Preset pemetaan impor (kode shift, kolom).
+  final ImportPresetStore importPresets;
+
+  /// ID zona IANA perangkat untuk konversi waktu ICS; kosong bila belum
+  /// diketahui (pakai zona sistem).
+  String get deviceZone => reminders?.status.zoneId ?? '';
 
   final GlobalKey<NavigatorState> navigatorKey;
   final GlobalKey<ScaffoldMessengerState> messengerKey;

@@ -183,7 +183,7 @@ class SettingsScreen extends StatelessWidget {
                 const DetailRow(
                   icon: Icons.info_outline,
                   label: 'Versi',
-                  value: '${AppInfo.version} · Tahap B',
+                  value: '${AppInfo.version} · Tahap C-1',
                 ),
               ],
             ),

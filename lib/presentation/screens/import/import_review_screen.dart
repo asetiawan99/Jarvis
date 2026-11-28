@@ -1,384 +1,397 @@
 import 'package:flutter/material.dart';
 
-import '../../../app/app_scope.dart';
-import '../../../data/sample_import_source.dart';
+import '../../../app/import_session.dart';
+import '../../../app/routes.dart';
 import '../../../domain/import_models.dart';
 import '../../../domain/models.dart';
-import '../../../domain/roster.dart';
 import '../../components/chips.dart';
 import '../../components/dialogs.dart';
 import '../../components/layout.dart';
-import '../../components/state_views.dart';
 import '../../format/id_format.dart';
 import '../../theme/tokens.dart';
 import 'import_result_screen.dart';
 
-/// UI-08 Impor periksa: sheet, nama target, pemetaan kode, pratinjau,
-/// duplikat, error, pengingat massal. Batal sebelum commit tidak membuat
-/// kegiatan apa pun (PRD §13).
+/// UI-08 bagian kedua: pratinjau kandidat — baru, mungkin duplikat,
+/// berubah, tidak berubah, bermasalah — dengan alasan, perbaikan per baris,
+/// pengingat massal, lalu simpan atomik. Batal sebelum simpan tidak membuat
+/// kegiatan apa pun (PRD §13, AC-13).
 class ImportReviewScreen extends StatefulWidget {
-  const ImportReviewScreen({super.key});
+  const ImportReviewScreen({required this.session, super.key});
+
+  final ImportSession session;
 
   @override
   State<ImportReviewScreen> createState() => _ImportReviewScreenState();
 }
 
 class _ImportReviewScreenState extends State<ImportReviewScreen> {
-  SampleRosterFile? _file;
-  late String _sheet;
-  String? _name;
-  ReminderOption _reminder = ReminderOption.before1h;
-  List<ImportCandidate> _candidates = const [];
-  final Set<int> _included = {};
-  bool _loading = false;
   bool _committing = false;
+  CandidateStatus? _filter;
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_file != null) return;
-    _file = SampleRosterFile(AppScope.of(context).clock);
-    _sheet = _file!.sheets.first;
+  ImportSession get s => widget.session;
+
+  Future<void> _edit(ImportCandidate c) async {
+    final spec = await AppRoutes.editDraft(context, c.spec);
+    if (spec == null || !mounted) return;
+    await s.applyEdit(c.sourceKey, spec);
   }
-
-  Future<void> _rebuild() async {
-    final name = _name;
-    if (name == null) return;
-    setState(() => _loading = true);
-    final services = AppScope.of(context);
-    final file = _file!;
-    final existing = await services.repository.occurrencesBetween(
-      file.firstDate,
-      DateTime(file.lastDate.year, file.lastDate.month, file.lastDate.day + 2),
-    );
-    final cands = buildRosterCandidates(
-      cells: file.cellsFor(name, _sheet),
-      mappings: SampleRosterFile.defaultMappings,
-      existing: existing,
-      zoneLabel: services.clock.zoneLabel,
-      reminder: _reminder,
-    );
-    if (!mounted) return;
-    setState(() {
-      _candidates = cands;
-      _included
-        ..clear()
-        ..addAll([
-          for (var i = 0; i < cands.length; i++)
-            if (cands[i].includedByDefault) i,
-        ]);
-      _loading = false;
-    });
-  }
-
-  Future<bool> _confirmCancel() => confirmAction(
-    context,
-    title: 'Batalkan impor?',
-    message: 'Belum ada yang disimpan. Tidak ada kegiatan yang dibuat.',
-    confirmLabel: 'Batalkan impor',
-    cancelLabel: 'Lanjut memeriksa',
-    destructive: true,
-  );
 
   Future<void> _commit() async {
-    if (_committing || _included.isEmpty) return;
-    final selected = [
-      for (final i in _included.toList()..sort()) _candidates[i],
-    ];
+    final chosen = s.chosen;
+    final removing = s.updateTarget == null ? 0 : s.removeMissing.length;
+    if (_committing || (chosen.isEmpty && removing == 0)) return;
+    final total = s.candidates.length;
     final ok = await confirmAction(
       context,
-      title: 'Impor ${selected.length} kegiatan?',
-      message:
-          'Semua kegiatan disimpan sebagai satu kelompok dan bisa dibatalkan '
-          'bersama. ${_candidates.length - selected.length} baris diabaikan.',
-      confirmLabel: 'Impor',
+      title: s.updateTarget == null
+          ? 'Impor ${chosen.length} kegiatan?'
+          : 'Perbarui kelompok?',
+      message: s.updateTarget == null
+          ? 'Semua disimpan sebagai satu kelompok dan bisa dibatalkan '
+                'bersama. ${total - chosen.length} baris diabaikan.'
+          : '${chosen.length} kegiatan disimpan, $removing dibatalkan '
+                '(${s.updateMode.label.toLowerCase()}). Riwayat selesai tetap.',
+      confirmLabel: s.updateTarget == null ? 'Impor' : 'Perbarui',
     );
     if (!ok || !mounted) return;
     setState(() => _committing = true);
-    final repo = AppScope.of(context).repository;
     final navigator = Navigator.of(context);
     try {
-      final batch = await repo.commitImport(
-        ImportPlan(
-          batchName: 'Roster ${_name!} (contoh)',
-          sourceName: SampleRosterFile.fileName,
-          format: SampleRosterFile.format,
-          candidates: selected,
-        ),
-      );
-      final problems = _candidates
-          .where((c) => c.status == CandidateStatus.bermasalah)
-          .length;
+      final batch = await s.commit();
+      final blocked = s.countOf(CandidateStatus.bermasalah);
       await navigator.pushReplacement(
         MaterialPageRoute<void>(
           settings: const RouteSettings(name: '/import/result'),
           builder: (_) => ImportResultScreen(
             batchId: batch.id,
-            saved: selected.length,
-            skipped: _candidates.length - selected.length - problems,
-            failed: problems,
+            saved: chosen.length,
+            skipped: total - chosen.length - blocked,
+            failed: blocked,
+            removed: removing,
           ),
         ),
       );
     } on Object catch (e) {
       if (mounted) {
         setState(() => _committing = false);
-        showStatus(context, 'Impor gagal, tidak ada yang disimpan: $e');
+        showStatus(context, 'Gagal menyimpan, tidak ada yang berubah: $e');
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final counts = {
-      for (final s in CandidateStatus.values)
-        s: _candidates.where((c) => c.status == s).length,
-    };
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) async {
-        if (didPop || _committing) return;
-        if (await _confirmCancel() && context.mounted) {
-          Navigator.of(context).pop();
-        }
-      },
-      child: Scaffold(
-        appBar: const ScreenHeader(
-          title: 'Periksa impor',
-          subtitle: SampleRosterFile.fileName,
-        ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.screen,
-            0,
-            AppSpacing.screen,
-            AppSpacing.xxxl,
-          ),
-          children: [
-            const ImportStepper(current: 1),
-            const SizedBox(height: AppSpacing.md),
-            const NoticeBanner(
-              icon: Icons.science_outlined,
-              background: AppColors.warningSoft,
-              foreground: AppColors.warning,
-              message:
-                  'Simulasi: isi roster berasal dari contoh, bukan hasil '
-                  'membaca file (Tahap C). Kegiatan yang diimpor tersimpan '
-                  'sungguhan dan bisa dibatalkan per kelompok.',
-            ),
-            const SectionTitle('Bagian file'),
-            DropdownButtonFormField<String>(
-              isExpanded: true,
-              key: const Key('import-sheet'),
-              initialValue: _sheet,
-              decoration: const InputDecoration(labelText: 'Sheet'),
-              items: [
-                for (final s in _file!.sheets)
-                  DropdownMenuItem(value: s, child: Text(s)),
-              ],
-              onChanged: (s) {
-                setState(() => _sheet = s ?? _sheet);
-                _rebuild();
-              },
-            ),
-            const SizedBox(height: AppSpacing.md),
-            DropdownButtonFormField<String>(
-              isExpanded: true,
-              key: const Key('import-name'),
-              initialValue: _name,
-              decoration: const InputDecoration(
-                labelText: 'Nama target (wajib)',
-                helperText: 'Hanya baris nama ini yang diimpor.',
+    return Scaffold(
+      appBar: ScreenHeader(title: 'Pratinjau impor', subtitle: s.fileName),
+      body: ListenableBuilder(
+        listenable: s,
+        builder: (context, _) {
+          if (s.refreshing) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final visible = [
+            for (final c in s.candidates)
+              if (_filter == null || c.status == _filter) c,
+          ];
+          final chosen = s.chosen.length;
+          return Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.screen,
+                    0,
+                    AppSpacing.screen,
+                    AppSpacing.xl,
+                  ),
+                  children: [
+                    const ImportStepper(current: 1),
+                    const SizedBox(height: AppSpacing.md),
+                    _summary(context),
+                    if (s.build.truncated) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      const NoticeBanner(
+                        icon: Icons.warning_amber_outlined,
+                        background: AppColors.warningSoft,
+                        foreground: AppColors.warning,
+                        message:
+                            'File berisi lebih dari 2.000 kandidat; hanya '
+                            '2.000 pertama yang ditampilkan. Pisahkan file '
+                            'untuk sisanya.',
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.md),
+                    DropdownButtonFormField<ReminderOption>(
+                      key: const Key('review-reminder-all'),
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Pengingat untuk semua yang berjam',
+                      ),
+                      items: [
+                        for (final r in ReminderOption.values)
+                          DropdownMenuItem(value: r, child: Text(r.label)),
+                      ],
+                      onChanged: (r) => s.setReminderForAll(r!),
+                    ),
+                    if (s.missing.isNotEmpty) ..._missing(context),
+                    const SectionTitle('Kegiatan'),
+                    if (visible.isEmpty)
+                      const NoticeBanner(
+                        message: 'Tidak ada baris di filter ini.',
+                      ),
+                    for (final c in visible)
+                      _CandidateTile(
+                        candidate: c,
+                        selected: s.selected.contains(c.sourceKey),
+                        onChanged: (v) => s.toggle(c.sourceKey, v),
+                        onEdit: () => _edit(c),
+                      ),
+                  ],
+                ),
               ),
-              items: [
-                for (final n in SampleRosterFile.names)
-                  DropdownMenuItem(value: n, child: Text(n)),
-              ],
-              onChanged: (n) {
-                setState(() => _name = n);
-                _rebuild();
-              },
-            ),
-            const SectionTitle('Pemetaan kode shift'),
-            SectionCard(
-              children: [
-                for (final m in SampleRosterFile.defaultMappings.values)
-                  ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: AppColors.lavender,
-                      child: Text(
-                        m.code,
-                        style: text.labelSmall?.copyWith(
-                          color: AppColors.primaryDeep,
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.screen,
+                    AppSpacing.sm,
+                    AppSpacing.screen,
+                    AppSpacing.md,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          key: const Key('import-cancel'),
+                          onPressed: _committing
+                              ? null
+                              : () async {
+                                  final navigator = Navigator.of(context);
+                                  final ok = await confirmAction(
+                                    context,
+                                    title: 'Batalkan impor?',
+                                    message:
+                                        'Belum ada yang disimpan. Tidak ada '
+                                        'kegiatan yang dibuat.',
+                                    confirmLabel: 'Batalkan impor',
+                                    cancelLabel: 'Lanjut memeriksa',
+                                    destructive: true,
+                                  );
+                                  if (ok) {
+                                    navigator.popUntil(
+                                      (r) =>
+                                          r.settings.name == '/import' ||
+                                          r.isFirst,
+                                    );
+                                  }
+                                },
+                          child: const Text('Batal'),
                         ),
                       ),
-                    ),
-                    title: Text(m.meaning),
-                    subtitle: Text(
-                      m.allDay
-                          ? 'Seharian, tanpa pengingat'
-                          : '${_hm(m.startHour!, m.startMinute)}–'
-                                '${_hm(m.endHour!, m.endMinute)}'
-                                '${m.overnight ? ' (berakhir esok hari)' : ''}',
-                    ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        flex: 2,
+                        child: FilledButton(
+                          key: const Key('import-commit'),
+                          onPressed:
+                              _committing ||
+                                  (chosen == 0 &&
+                                      (s.updateTarget == null ||
+                                          s.removeMissing.isEmpty))
+                              ? null
+                              : _commit,
+                          child: Text(
+                            s.updateTarget == null
+                                ? 'Impor $chosen kegiatan'
+                                : 'Perbarui ($chosen)',
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            const NoticeBanner(
-              message:
-                  'Mengubah pemetaan dan menyimpan preset tersedia di Tahap C.',
-            ),
-            const SectionTitle('Pengingat massal'),
-            DropdownButtonFormField<ReminderOption>(
-              isExpanded: true,
-              key: const Key('import-reminder'),
-              initialValue: _reminder,
-              decoration: const InputDecoration(
-                labelText: 'Untuk shift berjam',
-              ),
-              items: [
-                for (final r in ReminderOption.values)
-                  DropdownMenuItem(value: r, child: Text(r.label)),
-              ],
-              onChanged: (r) {
-                setState(() => _reminder = r ?? _reminder);
-                _rebuild();
-              },
-            ),
-            const SectionTitle('Pratinjau'),
-            if (_name == null)
-              const EmptyView(
-                icon: Icons.person_search_outlined,
-                title: 'Pilih nama target dulu',
-                message: 'File memuat beberapa nama. Nama lain tidak diimpor.',
-              )
-            else if (_loading)
-              const LoadingView(message: 'Menyiapkan pratinjau…')
-            else if (_candidates.isEmpty)
-              const EmptyView(
-                icon: Icons.table_rows_outlined,
-                title: 'Sheet ini kosong',
-                message: 'Pilih sheet lain.',
-              )
-            else ...[
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  InfoPill(
-                    label: '${counts[CandidateStatus.baru]} baru',
-                    background: AppColors.successSoft,
-                    foreground: AppColors.success,
-                  ),
-                  InfoPill(
-                    label:
-                        '${counts[CandidateStatus.mungkinDuplikat]} mungkin duplikat',
-                    background: AppColors.warningSoft,
-                    foreground: AppColors.warning,
-                  ),
-                  InfoPill(
-                    label: '${counts[CandidateStatus.bermasalah]} bermasalah',
-                    background: AppColors.dangerSoft,
-                    foreground: AppColors.danger,
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              SectionCard(
-                children: [
-                  for (var i = 0; i < _candidates.length; i++)
-                    _CandidateTile(
-                      candidate: _candidates[i],
-                      included: _included.contains(i),
-                      onChanged:
-                          _candidates[i].status == CandidateStatus.bermasalah
-                          ? null
-                          : (v) => setState(() {
-                              v ? _included.add(i) : _included.remove(i);
-                            }),
-                    ),
-                ],
+                ),
               ),
             ],
-            const SizedBox(height: AppSpacing.xxl),
-            FilledButton(
-              key: const Key('import-commit'),
-              onPressed: _included.isEmpty || _committing ? null : _commit,
-              child: Text(
-                _included.isEmpty
-                    ? 'Impor'
-                    : 'Impor ${_included.length} kegiatan',
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            OutlinedButton(
-              key: const Key('import-cancel'),
-              onPressed: _committing
-                  ? null
-                  : () async {
-                      if (await _confirmCancel() && context.mounted) {
-                        Navigator.of(context).pop();
-                      }
-                    },
-              child: const Text('Batal'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
-  static String _hm(int h, int m) =>
-      '${h.toString().padLeft(2, '0')}.${m.toString().padLeft(2, '0')}';
+  Widget _summary(BuildContext context) {
+    final counts = [
+      for (final st in CandidateStatus.values) (st, s.countOf(st)),
+    ].where((e) => e.$2 > 0).toList();
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        ChoiceChip(
+          key: const Key('review-filter-all'),
+          label: Text('Semua ${s.candidates.length}'),
+          selected: _filter == null,
+          onSelected: (_) => setState(() => _filter = null),
+        ),
+        for (final (st, n) in counts)
+          ChoiceChip(
+            key: Key('review-filter-${st.name}'),
+            label: Text('${st.label} $n'),
+            selected: _filter == st,
+            onSelected: (_) => setState(() => _filter = st),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _missing(BuildContext context) => [
+    const SectionTitle('Tidak ada lagi di file'),
+    Text(
+      s.updateMode == BatchUpdateMode.replaceUnfinished
+          ? 'Yang dicentang dibatalkan (riwayat selesai tetap).'
+          : 'Mode "tambah saja": kegiatan ini dibiarkan.',
+      style: Theme.of(context).textTheme.bodySmall
+          ?.copyWith(color: AppColors.textMuted),
+    ),
+    for (final r in s.missing)
+      CheckboxListTile(
+        key: Key('missing-${r.sourceKey}'),
+        value:
+            s.updateMode == BatchUpdateMode.replaceUnfinished &&
+            s.removeMissing.contains(r.sourceKey),
+        onChanged: s.updateMode == BatchUpdateMode.replaceUnfinished
+            ? (v) => s.toggleMissing(r.sourceKey, v ?? false)
+            : null,
+        title: Text(r.spec.title),
+        subtitle: Text(
+          '${IdFormat.date(r.spec.start)} · ${r.location}'
+          '${r.editedLocally ? ' · sudah Anda ubah' : ''}',
+        ),
+      ),
+  ];
+}
+
+String _when(EventSpec spec) {
+  final date = '${IdFormat.dayShort(spec.start)}, ${IdFormat.date(spec.start)}';
+  if (spec.allDay) return '$date · Seharian';
+  final end = spec.end;
+  final next =
+      end != null &&
+      (end.day != spec.start.day || end.month != spec.start.month);
+  return '$date · ${IdFormat.time(spec.start)}'
+      '${end == null ? '' : '–${IdFormat.time(end)}${next ? ' (esok)' : ''}'}';
 }
 
 class _CandidateTile extends StatelessWidget {
   const _CandidateTile({
     required this.candidate,
-    required this.included,
+    required this.selected,
     required this.onChanged,
+    required this.onEdit,
   });
 
   final ImportCandidate candidate;
-  final bool included;
-  final ValueChanged<bool>? onChanged;
+  final bool selected;
+  final ValueChanged<bool> onChanged;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
     final c = candidate;
-    final spec = c.spec;
-    final time = spec.allDay
-        ? 'Seharian'
-        : '${IdFormat.time(spec.start)}–${IdFormat.time(spec.end ?? spec.start)}'
-              '${spec.end != null && spec.end!.day != spec.start.day ? ' (esok)' : ''}';
+    final text = Theme.of(context).textTheme;
     final (bg, fg) = switch (c.status) {
-      CandidateStatus.baru => (AppColors.successSoft, AppColors.success),
+      CandidateStatus.baru => (AppColors.lavender, AppColors.primaryDeep),
       CandidateStatus.mungkinDuplikat => (
         AppColors.warningSoft,
         AppColors.warning,
       ),
+      CandidateStatus.berubah => (AppColors.warningSoft, AppColors.warning),
+      CandidateStatus.sama => (AppColors.surfaceMuted, AppColors.textMuted),
       CandidateStatus.bermasalah => (AppColors.dangerSoft, AppColors.danger),
     };
-    return CheckboxListTile(
-      value: included,
-      onChanged: onChanged == null ? null : (v) => onChanged!(v ?? false),
-      controlAffinity: ListTileControlAffinity.leading,
-      title: Text(
-        '${IdFormat.dayShort(spec.start)}, ${IdFormat.shortDate(spec.start)} · ${spec.title}',
-      ),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('$time · kode ${c.code} · ${c.sourceLocation}'),
-          const SizedBox(height: 4),
-          InfoPill(label: c.status.label, background: bg, foreground: fg),
-          if (c.problem != null) ...[
-            const SizedBox(height: 4),
-            Text(c.problem!, style: TextStyle(color: fg)),
-          ],
-        ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Checkbox(
+                key: Key('cand-${c.sourceKey}'),
+                value: selected && !c.blocked,
+                onChanged: c.blocked ? null : (v) => onChanged(v ?? false),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(c.spec.title, style: text.titleSmall),
+                    const SizedBox(height: 2),
+                    Text(_when(c.spec), style: text.bodySmall),
+                    if (c.previous != null)
+                      Text(
+                        'Sebelumnya: ${_when(c.previous!)}'
+                        '${c.previous!.title != c.spec.title ? ' · ${c.previous!.title}' : ''}',
+                        style: text.bodySmall?.copyWith(
+                          color: AppColors.textMuted,
+                          decoration: TextDecoration.lineThrough,
+                        ),
+                      ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        InfoPill(
+                          label: c.status.label,
+                          background: bg,
+                          foreground: fg,
+                        ),
+                        Text(
+                          c.code.isEmpty
+                              ? c.sourceLocation
+                              : '${c.sourceLocation} · kode ${c.code}',
+                          style: text.bodySmall?.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (c.problem != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        c.problem!,
+                        style: text.bodySmall?.copyWith(
+                          color: c.blocked
+                              ? AppColors.danger
+                              : AppColors.warning,
+                        ),
+                      ),
+                    ],
+                    if (c.note != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        c.note!,
+                        style: text.bodySmall?.copyWith(
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              IconButton(
+                key: Key('edit-${c.sourceKey}'),
+                tooltip: 'Perbaiki baris ini',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: onEdit,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
