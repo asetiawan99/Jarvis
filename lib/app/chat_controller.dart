@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../domain/agenda_repository.dart';
+import '../domain/ai/local_ai_ports.dart';
+import '../domain/ai/model_command.dart';
 import '../domain/chat_interpreter.dart';
 import '../domain/chat_models.dart';
 import '../domain/clock.dart';
@@ -25,8 +27,22 @@ abstract interface class ChatStore {
   Future<void> save(ChatTranscript transcript);
 }
 
-/// Alur chat (pengenal pola sederhana, BELUM model AI — Tahap D):
-/// pesan → pengenal pola → klarifikasi → draf → konfirmasi Simpan → repository.
+/// Model lokal untuk chat (Pengaturan → AI Lokal). Hanya MENGUSULKAN
+/// keluaran terstruktur; aplikasi memvalidasi dan pengguna mengonfirmasi.
+abstract interface class ChatModel {
+  /// Ada model aktif yang boleh dicoba (gagal tetap jatuh ke pola/formulir).
+  bool get available;
+
+  /// Usulan terstruktur, atau null bila keluaran model tidak sah.
+  /// Melempar [TimeoutException] (20 detik) atau [InferenceCancelled].
+  Future<ModelCommand?> propose(String text);
+
+  void cancel();
+}
+
+/// Alur chat (PRD §11): pesan → pengenal pola → model lokal bila pola tidak
+/// paham dan model tersedia → validasi → klarifikasi → draf → konfirmasi
+/// Simpan → repository.
 ///
 /// Status yang ditampilkan selalu faktual: "Tersimpan" hanya setelah
 /// repository berhasil menyimpan (PRD §4, §11).
@@ -36,9 +52,17 @@ class ChatController extends ChangeNotifier {
     required this.repository,
     this.processingDelay = const Duration(milliseconds: 500),
     this.store,
+    this.model,
   }) {
     _greet();
   }
+
+  /// Null = tanpa model lokal (pemahaman pola dan formulir saja).
+  final ChatModel? model;
+  bool _modelBusy = false;
+
+  /// Sedang menunggu model lokal.
+  bool get modelBusy => _modelBusy;
 
   final Clock clock;
   final AgendaRepository repository;
@@ -56,6 +80,7 @@ class ChatController extends ChangeNotifier {
   final Map<String, ActionDraft> _drafts = {};
   final Set<String> _saving = {};
   Interpretation? _pending;
+  bool _pendingFromModel = false;
   Timer? _timer;
   int _seq = 0;
 
@@ -63,7 +88,7 @@ class ChatController extends ChangeNotifier {
 
   ActionDraft? draft(String id) => _drafts[id];
 
-  bool get isProcessing => _timer?.isActive ?? false;
+  bool get isProcessing => (_timer?.isActive ?? false) || _modelBusy;
 
   bool isSaving(String draftId) => _saving.contains(draftId);
 
@@ -222,6 +247,11 @@ class ChatController extends ChangeNotifier {
   /// Membatalkan proses yang sedang berjalan (PRD §7 UI-02).
   void cancelProcessing() {
     if (!isProcessing) return;
+    if (_modelBusy) {
+      // Pesan "dibatalkan" ditulis saat model berhenti.
+      model?.cancel();
+      return;
+    }
     _timer?.cancel();
     _timer = null;
     _add(ChatRole.assistant, 'Proses dibatalkan.');
@@ -240,7 +270,39 @@ class ChatController extends ChangeNotifier {
 
   Future<void> _respond(String text) async {
     final now = clock.now();
-    final parsed = interpret(text, now);
+    var parsed = interpret(text, now);
+    var fromModel = false;
+    final m = model;
+    if (_pending == null &&
+        m != null &&
+        m.available &&
+        !patternConfident(text, parsed)) {
+      _modelBusy = true;
+      notifyListeners();
+      try {
+        final cmd = await m.propose(text);
+        if (cmd != null) {
+          parsed = cmd.toInterpretation(text, clock.now());
+          fromModel = parsed.intent != ChatIntent.unknown;
+        }
+      } on TimeoutException {
+        _add(
+          ChatRole.assistant,
+          'Model lokal belum menjawab dalam 20 detik, jadi dihentikan. Isi '
+          'lewat formulir, atau tulis kalimat yang lebih singkat.',
+          offerForm: true,
+        );
+        return;
+      } on InferenceCancelled {
+        _add(ChatRole.assistant, 'Proses dibatalkan.');
+        return;
+      } on Object {
+        // Model tidak bisa dipakai saat ini: tetap ke pola/formulir.
+      } finally {
+        _modelBusy = false;
+        notifyListeners();
+      }
+    }
 
     if (parsed.intent == ChatIntent.query) {
       await _answerQuery(parsed.date!);
@@ -251,7 +313,9 @@ class ChatController extends ChangeNotifier {
       _add(
         ChatRole.assistant,
         'Maaf, asisten ini baru memahami pembuatan pengingat dan melihat '
-        'agenda. Coba sebutkan kegiatan, tanggal, dan jam, atau pakai formulir.',
+        'agenda. Coba sebutkan kegiatan, tanggal, dan jam, atau pakai '
+        'formulir.${m != null && !m.available ? ' Model lokal belum aktif '
+                  '(Pengaturan → AI Lokal).' : ''}',
         offerForm: true,
       );
       notifyListeners();
@@ -264,6 +328,7 @@ class ChatController extends ChangeNotifier {
     final question = merged.nextQuestion();
     if (question != null) {
       _pending = merged;
+      _pendingFromModel = _pendingFromModel || fromModel;
       _add(
         ChatRole.assistant,
         question.question,
@@ -279,9 +344,12 @@ class ChatController extends ChangeNotifier {
     _drafts[draft.id] = draft;
     _add(
       ChatRole.assistant,
-      'Periksa pengingat ini dulu, ya.',
+      fromModel || _pendingFromModel
+          ? 'Usulan dari model lokal. Periksa dulu sebelum menyimpan, ya.'
+          : 'Periksa pengingat ini dulu, ya.',
       draftId: draft.id,
     );
+    _pendingFromModel = false;
     notifyListeners();
   }
 

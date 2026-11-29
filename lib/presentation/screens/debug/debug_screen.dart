@@ -85,19 +85,6 @@ class DebugScreen extends StatelessWidget {
                 ],
               ),
             ],
-            const SectionTitle('Model lokal'),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final s in ModelSimState.values)
-                  ChoiceChip(
-                    label: Text(s.label),
-                    selected: sim.model == s,
-                    onSelected: (_) => sim.model = s,
-                  ),
-              ],
-            ),
             const SectionTitle('Tombol chat'),
             OutlinedButton(
               onPressed: () async {

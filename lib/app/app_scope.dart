@@ -7,6 +7,7 @@ import '../domain/import/presets.dart';
 import 'backup_port.dart';
 import 'chat_controller.dart';
 import 'import_session.dart';
+import 'local_ai_controller.dart';
 import 'reminder_controls.dart';
 import 'reminder_service.dart';
 import 'simulation.dart';
@@ -24,6 +25,7 @@ class AppServices {
     this.backup,
     ImportPresetStore? importPresets,
     this.importTools = const ImportTools(),
+    this.localAi,
     GlobalKey<NavigatorState>? navigatorKey,
     GlobalKey<ScaffoldMessengerState>? messengerKey,
   }) : simulation = simulation ?? SimulationController(),
@@ -52,6 +54,9 @@ class AppServices {
 
   /// Pembaca PDF dan OCR lokal.
   final ImportTools importTools;
+
+  /// Pengaturan → AI Lokal (model Qwen); null pada test tanpa platform.
+  final LocalAiController? localAi;
 
   /// ID zona IANA perangkat untuk konversi waktu ICS; kosong bila belum
   /// diketahui (pakai zona sistem).

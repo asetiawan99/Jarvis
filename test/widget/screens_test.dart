@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jarvis/app/local_ai_controller.dart';
 import 'package:jarvis/app/simulation.dart';
+import 'package:jarvis/domain/ai/model_catalog.dart';
 import 'package:jarvis/domain/import_models.dart';
 
 import '../helpers.dart';
+import '../support/fake_local_ai.dart';
 
 /// Semua 12 layar bisa dibuka, plus keadaan simulasi dan alur impor.
 void main() {
@@ -15,7 +18,15 @@ void main() {
   testWidgets('Pengaturan membuka Model lokal, Kesiapan, Asisten', (
     tester,
   ) async {
-    await pumpApp(tester);
+    final files = FakeModelFiles();
+    final ai = LocalAiController(
+      files: files,
+      downloader: FakeDownloader(files, modelCatalog),
+      runtime: FakeRuntime(),
+      prefs: FakeAiPrefs(),
+    );
+    await ai.init();
+    await pumpApp(tester, services: await createServices(localAi: ai));
     await goSettings(tester);
 
     await tester.tap(find.byKey(const Key('settings-readiness')));
@@ -27,9 +38,25 @@ void main() {
     await scrollTo(tester, find.byKey(const Key('settings-model')));
     await tester.tap(find.byKey(const Key('settings-model')));
     await tester.pumpAndSettle();
-    expect(find.text('Belum ada model terpasang'), findsOneWidget);
-    expect(find.textContaining('SIMULASI'), findsNothing);
+    expect(find.text('AI Lokal'), findsOneWidget);
+    expect(find.text('Belum ada model aktif'), findsWidgets);
+    expect(find.text('Qwen3-0.6B'), findsOneWidget);
+    expect(find.text('Rekomendasi A26'), findsOneWidget);
+    await scrollTo(tester, find.text('Qwen3-4B-Instruct-2507'));
+    expect(find.text('Eksperimental'), findsOneWidget);
+    // Unduh hanya setelah konfirmasi ukuran.
+    await tester.ensureVisible(
+      find.byKey(const Key('ai-download-qwen3-0.6b-q4km')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ai-download-qwen3-0.6b-q4km')));
+    await tester.pumpAndSettle();
+    expect(find.text('Unduh Qwen3-0.6B?'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(ai.downloading, isFalse);
     await goBack(tester);
+    expect(find.text('Belum ada model'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('settings-open-chat')));
     await tester.pumpAndSettle();

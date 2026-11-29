@@ -6,7 +6,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
+import android.os.StatFs
 import android.provider.Settings
+import java.io.File
+import java.io.FileInputStream
+import java.security.MessageDigest
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -40,6 +44,31 @@ class MainActivity : FlutterActivity() {
                                 .setData(Uri.parse("package:$packageName"))
                         )
                     )
+                    // AI Lokal: ruang kosong sebelum mengunduh model.
+                    "freeBytes" -> {
+                        val path = call.argument<String>("path") ?: filesDir.path
+                        try {
+                            result.success(StatFs(path).availableBytes)
+                        } catch (e: IllegalArgumentException) {
+                            result.error("statfs", e.message, null)
+                        }
+                    }
+                    // AI Lokal: SHA-256 file model di thread latar.
+                    "sha256File" -> {
+                        val path = call.argument<String>("path")
+                        if (path == null) {
+                            result.error("args", "path kosong", null)
+                        } else {
+                            Thread {
+                                try {
+                                    val hex = sha256(File(path))
+                                    runOnUiThread { result.success(hex) }
+                                } catch (e: Exception) {
+                                    runOnUiThread { result.error("sha256", e.message, null) }
+                                }
+                            }.start()
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -50,6 +79,19 @@ class MainActivity : FlutterActivity() {
         val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
             .setData(Uri.parse("package:$packageName"))
         return open(direct) || open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(1 shl 20)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun open(intent: Intent): Boolean = try {

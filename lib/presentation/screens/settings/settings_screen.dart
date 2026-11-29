@@ -92,8 +92,9 @@ class SettingsScreen extends StatelessWidget {
                 const Padding(
                   padding: EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Text(
-                    'Tanpa login, tanpa internet, tanpa analytics. Semua data '
-                    'diproses di perangkat ini.',
+                    'Tanpa login, tanpa analytics. Semua data diproses di '
+                    'perangkat ini. Internet hanya dipakai saat Anda mengunduh '
+                    'model di AI Lokal; isi agenda dan chat tidak dikirim.',
                   ),
                 ),
               ],
@@ -140,12 +141,17 @@ class SettingsScreen extends StatelessWidget {
                     showStatus(context, 'Riwayat chat dihapus.');
                   },
                 ),
-                DetailRow(
-                  key: const Key('settings-model'),
-                  icon: Icons.memory_outlined,
-                  label: 'Model lokal',
-                  value: 'Belum tersedia',
-                  onTap: () => AppRoutes.openLocalModel(context),
+                ListenableBuilder(
+                  listenable: services.localAi ?? ValueNotifier(0),
+                  builder: (context, _) => DetailRow(
+                    key: const Key('settings-model'),
+                    icon: Icons.memory_outlined,
+                    label: 'AI Lokal',
+                    value:
+                        services.localAi?.activeModel?.name ??
+                        'Belum ada model',
+                    onTap: () => AppRoutes.openLocalModel(context),
+                  ),
                 ),
               ],
             ),
@@ -183,7 +189,7 @@ class SettingsScreen extends StatelessWidget {
                 const DetailRow(
                   icon: Icons.info_outline,
                   label: 'Versi',
-                  value: '${AppInfo.version} · Tahap C-1',
+                  value: '${AppInfo.version} · ${AppInfo.stage}',
                 ),
               ],
             ),

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jarvis/app/app.dart';
 import 'package:jarvis/app/app_scope.dart';
 import 'package:jarvis/app/chat_controller.dart';
+import 'package:jarvis/app/local_ai_controller.dart';
 import 'package:jarvis/app/reminder_service.dart';
 import 'package:jarvis/data/sample_agenda_repository.dart';
 import 'package:jarvis/data/settings_store.dart';
@@ -29,6 +30,7 @@ void useA26Screen(WidgetTester tester) {
 Future<AppServices> createServices({
   DateTime? now,
   Map<String, Object> prefs = const {'chat_button_hint_seen': true},
+  LocalAiController? localAi,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final sp = await SharedPreferences.getInstance();
@@ -43,6 +45,7 @@ Future<AppServices> createServices({
       repository: repo,
       processingDelay: const Duration(milliseconds: 300),
     ),
+    localAi: localAi,
   );
 }
 

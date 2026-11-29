@@ -1,5 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Tahap B: pengingat offline (PRD §10). Tidak ada izin internet. -->
+    <!-- Tahap B: pengingat offline (PRD §10). -->
+    <!-- Tahap D: internet HANYA untuk mengunduh file model di Pengaturan →
+         AI Lokal atas tindakan pengguna (keputusan pengguna 29 Nov 2026).
+         Agenda, chat, dan OCR tidak mengirim data; setelah model terpasang
+         semuanya berjalan dalam mode pesawat. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Memasang ulang pengingat setelah HP dinyalakan ulang. -->

@@ -106,15 +106,34 @@ class _ChatScreenState extends State<ChatScreen> {
             screen: SimScreen.chat,
             builder: (context, forceEmpty) => Column(
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: NoticeBanner(
-                    icon: Icons.science_outlined,
-                    background: AppColors.warningSoft,
-                    foreground: AppColors.warning,
-                    message:
-                        'Pengenal pola sederhana, belum memakai model AI lokal '
-                        '(Tahap D). Draf selalu ditampilkan sebelum disimpan.',
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: ListenableBuilder(
+                    listenable: services.localAi ?? ValueNotifier(0),
+                    builder: (context, _) {
+                      final model = services.localAi?.modelUsable ?? false
+                          ? services.localAi!.activeModel
+                          : null;
+                      return NoticeBanner(
+                        key: const Key('chat-mode-banner'),
+                        icon: model == null
+                            ? Icons.rule
+                            : Icons.memory_outlined,
+                        background: model == null
+                            ? AppColors.warningSoft
+                            : AppColors.lavender,
+                        foreground: model == null
+                            ? AppColors.warning
+                            : AppColors.primaryDeep,
+                        message: model == null
+                            ? 'Pemahaman pola dan formulir (model AI lokal '
+                                  'belum aktif). Draf selalu ditampilkan '
+                                  'sebelum disimpan.'
+                            : 'AI lokal: ${model.name}, di HP tanpa internet. '
+                                  'Usulan selalu tampil sebagai draf dulu.',
+                        onTap: () => AppRoutes.openLocalModel(context),
+                      );
+                    },
                   ),
                 ),
                 Expanded(

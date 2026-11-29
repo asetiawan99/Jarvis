@@ -178,11 +178,34 @@ final _periodPattern = RegExp(
   caseSensitive: false,
 );
 final _relativePattern = RegExp(
-  r'\b(hari ini|besok|lusa)\b',
+  r'\b(hari ini|besok|lusa|nanti|(?:pagi|siang|sore|malam) ini)\b',
   caseSensitive: false,
 );
 final _dayPattern = RegExp(
   "\\b(senin|selasa|rabu|kamis|jum'?at|sabtu|minggu)\\b",
+  caseSensitive: false,
+);
+const _monthWords = {
+  'jan': 1,
+  'feb': 2,
+  'mar': 3,
+  'apr': 4,
+  'mei': 5,
+  'jun': 6,
+  'jul': 7,
+  'agu': 8,
+  'agt': 8,
+  'sep': 9,
+  'okt': 10,
+  'nov': 11,
+  'des': 12,
+};
+final _explicitDatePattern = RegExp(
+  r'\b(?:tanggal\s+|tgl\.?\s*)?(\d{1,2})\s+(januari|jan|februari|feb|maret|mar|april|apr|mei|juni|jun|juli|jul|agustus|agu|agt|september|sep|oktober|okt|november|nov|desember|des)\b(?:\s+(\d{4}))?',
+  caseSensitive: false,
+);
+final _dayOfMonthPattern = RegExp(
+  r'\b(?:tanggal|tgl\.?)\s*(\d{1,2})\b',
   caseSensitive: false,
 );
 final _queryPattern = RegExp(
@@ -218,6 +241,16 @@ const _categoryKeywords = <Category, List<String>>{
   ],
 };
 
+/// Perintah yang jelas bagi pengenal pola: ada kata kerja perintah
+/// ("ingatkan", "buat", …) beserta tanggal dan jam. Kalimat lain boleh
+/// diteruskan ke model lokal bila tersedia (PRD §11).
+bool patternConfident(String text, Interpretation parsed) =>
+    parsed.intent == ChatIntent.query ||
+    (parsed.intent == ChatIntent.create &&
+        _createVerbPattern.hasMatch(text.toLowerCase()) &&
+        parsed.date != null &&
+        parsed.hour != null);
+
 Interpretation interpret(String text, DateTime now) {
   final raw = text.trim();
   final lower = raw.toLowerCase();
@@ -232,6 +265,25 @@ Interpretation interpret(String text, DateTime now) {
       _ => 0,
     };
     date = DateTime(today.year, today.month, today.day + offset);
+  } else if (_explicitDatePattern.firstMatch(lower) case final em?) {
+    // "5 Desember (2026)". Tanpa tahun: tahun ini, atau tahun depan bila
+    // tanggal itu sudah lewat.
+    final d = int.parse(em.group(1)!);
+    final mo = _monthWords[em.group(2)!.substring(0, 3)]!;
+    final y = em.group(3) == null ? null : int.parse(em.group(3)!);
+    var candidate = DateTime(y ?? today.year, mo, d);
+    if (y == null && candidate.isBefore(today)) {
+      candidate = DateTime(today.year + 1, mo, d);
+    }
+    if (candidate.month == mo && candidate.day == d) date = candidate;
+  } else if (_dayOfMonthPattern.firstMatch(lower) case final dmm?) {
+    // "tanggal 5": bulan ini, atau bulan depan bila sudah lewat.
+    final d = int.parse(dmm.group(1)!);
+    var candidate = DateTime(today.year, today.month, d);
+    if (candidate.isBefore(today)) {
+      candidate = DateTime(today.year, today.month + 1, d);
+    }
+    if (d >= 1 && d <= 31 && candidate.day == d) date = candidate;
   } else {
     final dm = _dayPattern.firstMatch(lower);
     if (dm != null) {
@@ -279,8 +331,10 @@ Interpretation interpret(String text, DateTime now) {
   var title = raw
       .replaceAll(RegExp(r'\([^)]*\)'), ' ') // "(08.00)" pada pilihan cepat
       .replaceAll(_timePattern, ' ')
-      .replaceAll(_periodPattern, ' ')
       .replaceAll(_relativePattern, ' ')
+      .replaceAll(_periodPattern, ' ')
+      .replaceAll(_explicitDatePattern, ' ')
+      .replaceAll(_dayOfMonthPattern, ' ')
       .replaceAll(_dayPattern, ' ')
       .replaceAll(RegExp(r'\bnanti\b', caseSensitive: false), ' ');
   for (final word in _fillerWords) {
