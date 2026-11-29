@@ -1,12 +1,54 @@
+import 'category_catalog.dart';
 import 'clock.dart';
 
-/// Kategori awal (PRD §2). Warna di UI selalu disertai nama/ikon (PRD §5).
-enum Category {
-  pribadi('Pribadi'),
-  kuliah('Kuliah'),
-  pekerjaan('Pekerjaan');
+/// Kategori kegiatan. Hanya identitas stabil ([id]) yang disimpan di
+/// database; nama, warna, ikon, kata kunci, dan jenis pengingat bawaan
+/// diatur pengguna di Pengaturan → Kategori lewat [CategoryCatalog]
+/// (keputusan pengguna 30 Nov 2026). Warna di UI selalu disertai nama/ikon
+/// (PRD §5).
+class Category {
+  const Category(this.id);
 
-  const Category(this.label);
+  final String id;
+
+  /// Identitas yang disimpan (nama lama saat kategori masih enum).
+  String get name => id;
+
+  /// Nama tampil dari katalog saat ini.
+  String get label => CategoryCatalog.current.infoOf(this).label;
+
+  /// Kategori yang tersedia, sesuai urutan di Pengaturan.
+  static List<Category> get values => CategoryCatalog.current.categories;
+
+  static Category byId(String id) => Category(id);
+
+  static const pribadi = Category('pribadi');
+  static const kuliah = Category('kuliah');
+  static const pekerjaan = Category('pekerjaan');
+  static const rapatEvent = Category('rapat_event');
+  static const agendaYayan = Category('agenda_yayan');
+  static const rapatKoordinasi = Category('rapat_koordinasi');
+  static const rapatTuTps = Category('rapat_tu_tps');
+  static const organisasi = Category('organisasi');
+  static const bank = Category('bank');
+
+  @override
+  bool operator ==(Object other) => other is Category && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+
+  @override
+  String toString() => 'Category($id)';
+}
+
+/// Cara pengingat berbunyi (keputusan pengguna 30 Nov 2026): notifikasi
+/// biasa, atau alarm layar penuh yang berbunyi walau HP senyap.
+enum AlertType {
+  notification('Notifikasi'),
+  alarm('Alarm');
+
+  const AlertType(this.label);
   final String label;
 }
 
@@ -145,6 +187,7 @@ class EventSpec {
     this.repeat = RepeatRule.none,
     this.reminder = ReminderOption.atStart,
     this.zoneLabel = '',
+    this.alert = AlertType.notification,
   });
 
   final String title;
@@ -159,6 +202,9 @@ class EventSpec {
   final ReminderOption reminder;
   final String zoneLabel;
 
+  /// Notifikasi atau alarm saat pengingat tiba.
+  final AlertType alert;
+
   EventSpec copyWith({
     String? title,
     Category? category,
@@ -170,6 +216,7 @@ class EventSpec {
     RepeatRule? repeat,
     ReminderOption? reminder,
     String? zoneLabel,
+    AlertType? alert,
   }) {
     return EventSpec(
       title: title ?? this.title,
@@ -181,6 +228,7 @@ class EventSpec {
       repeat: repeat ?? this.repeat,
       reminder: reminder ?? this.reminder,
       zoneLabel: zoneLabel ?? this.zoneLabel,
+      alert: alert ?? this.alert,
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 
 import '../domain/agenda_repository.dart';
+import '../domain/category_catalog.dart';
 import '../domain/clock.dart';
 import '../domain/import_models.dart';
 import '../domain/models.dart';
@@ -20,6 +21,7 @@ class SampleAgendaRepository extends ChangeNotifier
   final Map<String, Event> _events = {};
   final Map<String, Occurrence> _occurrences = {};
   final Map<String, ImportBatch> _batches = {};
+  final List<CategoryInfo> _categories = [...defaultCategories];
   int _nextId = 1;
 
   /// Horizon materialisasi kemunculan berulang (data contoh saja).
@@ -389,6 +391,58 @@ class SampleAgendaRepository extends ChangeNotifier
     _batches[batchId] = batch.copyWith(status: BatchStatus.dibatalkan);
     notifyListeners();
     return cancelled;
+  }
+
+  // ------------------------------------------------------------ kategori
+
+  @override
+  Future<List<CategoryInfo>> categories() async =>
+      [..._categories]..sort((a, b) => a.sort.compareTo(b.sort));
+
+  @override
+  Future<void> saveCategory(CategoryInfo info) async {
+    final i = _categories.indexWhere((c) => c.id == info.id);
+    if (i < 0) {
+      _categories.add(info);
+    } else {
+      _categories[i] = info;
+    }
+    notifyListeners();
+  }
+
+  @override
+  Future<void> reorderCategories(List<String> ids) async {
+    for (var i = 0; i < ids.length; i++) {
+      final j = _categories.indexWhere((c) => c.id == ids[i]);
+      if (j >= 0) _categories[j] = _categories[j].copyWith(sort: i);
+    }
+    notifyListeners();
+  }
+
+  @override
+  Future<int> countInCategory(String id) async =>
+      _events.values.where((e) => e.spec.category.id == id).length;
+
+  @override
+  Future<int> deleteCategory(String id, {required Category moveTo}) async {
+    if (moveTo.id == id) {
+      throw ArgumentError('Kategori tujuan harus berbeda.');
+    }
+    var moved = 0;
+    for (final e in _events.values.toList()) {
+      if (e.spec.category.id != id) continue;
+      _events[e.id] = e.copyWith(spec: e.spec.copyWith(category: moveTo));
+      moved++;
+    }
+    for (final o in _occurrences.values.toList()) {
+      if (o.category.id != id) continue;
+      _occurrences[o.id] = o.copyWith(
+        details: o.details.copyWith(category: moveTo),
+      );
+    }
+    _categories.removeWhere((c) => c.id == id);
+    notifyListeners();
+    return moved;
   }
 
   // ---------------------------------------------------------------- seed

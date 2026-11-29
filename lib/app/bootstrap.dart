@@ -5,6 +5,7 @@ import '../data/sqlite_agenda_repository.dart';
 import '../data/sqlite_reminder_store.dart';
 import '../domain/clock.dart';
 import '../platform/local_notifications_gateway.dart';
+import 'category_service.dart';
 import 'reminder_service.dart';
 import '../domain/widget_snapshot.dart';
 import '../platform/home_widget_sink.dart';
@@ -35,6 +36,8 @@ class CoreServices {
       gateway,
     );
     zone = await gateway.currentZoneId().catchError((_) => '');
+    // Nama/warna/kata kunci kategori dipakai tampilan, chat, impor, widget.
+    await CategoryService(repository).load();
     return core;
   }
 

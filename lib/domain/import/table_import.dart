@@ -1,3 +1,4 @@
+import '../category_catalog.dart';
 import '../import_models.dart';
 import '../models.dart';
 import 'date_text.dart';
@@ -120,7 +121,7 @@ class TableMapping {
     dateOrder: j['dateOrder'] == null
         ? null
         : DateOrder.values.byName(j['dateOrder']! as String),
-    defaultCategory: Category.values.byName(
+    defaultCategory: Category.byId(
       (j['defaultCategory'] as String?) ?? Category.pribadi.name,
     ),
     reminder: ReminderOption.values.byName(
@@ -207,16 +208,12 @@ TableMapping guessTableMapping(SourceSheet sheet) {
   );
 }
 
+/// Kategori dari isi kolom kategori: nama persis lebih dulu, lalu kata
+/// kunci di Pengaturan → Kategori.
 Category? _categoryOf(String text) {
-  final t = text.toLowerCase();
-  if (t.contains('kuliah') || t.contains('kampus') || t.contains('kelas')) {
-    return Category.kuliah;
-  }
-  if (t.contains('kerja') || t.contains('kantor') || t.contains('shift')) {
-    return Category.pekerjaan;
-  }
-  if (t.contains('pribadi') || t.contains('personal')) return Category.pribadi;
-  return null;
+  if (text.trim().isEmpty) return null;
+  final catalog = CategoryCatalog.current;
+  return catalog.byLabel(text) ?? catalog.match(text);
 }
 
 /// Menyusun kandidat dari tabel satu-kegiatan-per-baris.

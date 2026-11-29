@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarvis/data/db/agenda_database.dart';
 import 'package:jarvis/data/sqlite_agenda_repository.dart';
+import 'package:jarvis/domain/category_catalog.dart';
 import 'package:jarvis/domain/clock.dart';
 import 'package:jarvis/domain/models.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -146,7 +147,7 @@ void main() {
   });
 
   test(
-    'migrasi v1 → v2: data Tahap B utuh, tabel impor baru tersedia',
+    'migrasi v1 → v3: data Tahap B utuh, tabel impor dan kategori tersedia',
     () async {
       final dir = await Directory.systemTemp.createTemp('jarvis_v1');
       addTearDown(() => dir.delete(recursive: true));
@@ -174,8 +175,29 @@ void main() {
         'count': 1,
         'status': 'aktif',
       });
-      final repoV1 = SqliteAgendaRepository(v1, FixedClock(now));
-      await repoV1.createEvent(EventSpec(title: 'Dari Tahap B', start: now));
+      // Baris persis skema v1 (tanpa kolom `alert`).
+      await v1.insert('events', {
+        'id': 'e1',
+        'title': 'Dari Tahap B',
+        'category': 'pekerjaan',
+        'start_local': '2026-11-27T07:00:00',
+        'repeat_freq': 'none',
+        'reminder': 'atStart',
+        'materialized_until': '2027-01-27T00:00:00',
+        'created_at': '2026-11-27T07:00:00',
+        'updated_at': '2026-11-27T07:00:00',
+      });
+      await v1.insert('occurrences', {
+        'id': 'o1',
+        'event_id': 'e1',
+        'original_start': '2026-11-27T07:00:00',
+        'title': 'Dari Tahap B',
+        'category': 'pekerjaan',
+        'start_local': '2026-11-27T07:00:00',
+        'reminder': 'atStart',
+        'status': 'aktif',
+        'updated_at': '2026-11-27T07:00:00',
+      });
       await v1.close();
 
       final db = await databaseFactoryFfi.openDatabase(
@@ -183,10 +205,15 @@ void main() {
         options: AgendaDatabase.options(),
       );
       addTearDown(db.close);
-      expect(await db.getVersion(), 2);
+      expect(await db.getVersion(), AgendaDatabase.schemaVersion);
       final repo = SqliteAgendaRepository(db, FixedClock(now));
       final all = await repo.occurrencesBetween(DateTime(2026), DateTime(2027));
       expect(all.single.title, 'Dari Tahap B');
+      // Kategori lama tetap; kolom baru bernilai bawaan.
+      expect(all.single.category, Category.pekerjaan);
+      expect(all.single.details.alert, AlertType.notification);
+      final cats = await repo.categories();
+      expect(cats.map((c) => c.id), [for (final c in defaultCategories) c.id]);
       final old = (await repo.importBatch('b1'))!;
       expect(old.name, 'Lama');
       expect(old.fileHash, isNull);

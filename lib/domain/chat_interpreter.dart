@@ -1,3 +1,4 @@
+import 'category_catalog.dart';
 import 'clock.dart';
 import 'models.dart';
 
@@ -217,30 +218,6 @@ final _createVerbPattern = RegExp(
   caseSensitive: false,
 );
 
-const _categoryKeywords = <Category, List<String>>{
-  Category.kuliah: [
-    'kuliah',
-    'kelas',
-    'tugas',
-    'ujian',
-    'dosen',
-    'belajar',
-    'praktikum',
-    'skripsi',
-  ],
-  Category.pekerjaan: [
-    'kerja',
-    'kantor',
-    'inspeksi',
-    'shift',
-    'rapat',
-    'meeting',
-    'klien',
-    'laporan',
-    'audit',
-  ],
-};
-
 /// Perintah yang jelas bagi pengenal pola: ada kata kerja perintah
 /// ("ingatkan", "buat", …) beserta tanggal dan jam. Kalimat lain boleh
 /// diteruskan ke model lokal bila tersedia (PRD §11).
@@ -320,13 +297,8 @@ Interpretation interpret(String text, DateTime now) {
     return Interpretation(intent: ChatIntent.query, date: date ?? today);
   }
 
-  Category? category;
-  for (final entry in _categoryKeywords.entries) {
-    if (entry.value.any((k) => RegExp('\\b$k').hasMatch(lower))) {
-      category = entry.key;
-      break;
-    }
-  }
+  // Kategori dari nama dan kata kunci di Pengaturan → Kategori.
+  final category = CategoryCatalog.current.match(lower);
 
   var title = raw
       .replaceAll(RegExp(r'\([^)]*\)'), ' ') // "(08.00)" pada pilihan cepat

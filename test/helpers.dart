@@ -7,6 +7,7 @@ import 'package:jarvis/app/local_ai_controller.dart';
 import 'package:jarvis/app/reminder_service.dart';
 import 'package:jarvis/data/sample_agenda_repository.dart';
 import 'package:jarvis/data/settings_store.dart';
+import 'package:jarvis/domain/category_catalog.dart';
 import 'package:jarvis/domain/clock.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -56,6 +57,8 @@ Future<AppServices> pumpApp(
   double textScale = 1,
 }) async {
   useA26Screen(tester);
+  // Katalog kategori bersifat global; mulai setiap test dari bawaan.
+  CategoryCatalog.current.replaceAll(defaultCategories);
   final s = services ?? await createServices();
   await tester.pumpWidget(
     MediaQuery(

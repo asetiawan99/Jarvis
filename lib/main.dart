@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app/app.dart';
 import 'app/app_scope.dart';
 import 'app/bootstrap.dart';
+import 'app/category_service.dart';
 import 'app/chat_controller.dart';
 import 'app/import_session.dart';
 import 'app/licenses.dart';
@@ -80,6 +81,7 @@ Future<void> main() async {
       settings: settings,
       afterRestore: () async {
         await reminders.cancelAll();
+        await CategoryService(core.repository).load();
         core.repository.reload();
         await reminders.reconcile();
       },

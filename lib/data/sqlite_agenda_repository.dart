@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:sqflite/sqflite.dart';
 
 import '../domain/agenda_repository.dart';
+import 'db/agenda_database.dart';
+import '../domain/category_catalog.dart';
 import '../domain/clock.dart';
 import '../domain/import_models.dart';
 import '../domain/models.dart';
@@ -76,6 +78,7 @@ class SqliteAgendaRepository extends ChangeNotifier
       'repeat_weekdays': (s.repeat.weekdays.toList()..sort()).join(','),
       'repeat_until': s.repeat.until == null ? null : localKey(s.repeat.until!),
       'reminder': s.reminder.name,
+      'alert': s.alert.name,
       'zone_label': s.zoneLabel,
       'batch_id': e.batchId,
       'revision': e.revision,
@@ -97,7 +100,7 @@ class SqliteAgendaRepository extends ChangeNotifier
       batchId: r['batch_id'] as String?,
       spec: EventSpec(
         title: r['title']! as String,
-        category: Category.values.byName(r['category']! as String),
+        category: Category.byId(r['category']! as String),
         note: r['note']! as String,
         start: parseLocalKey(r['start_local']! as String),
         end: end == null ? null : parseLocalKey(end),
@@ -110,9 +113,13 @@ class SqliteAgendaRepository extends ChangeNotifier
         ),
         reminder: ReminderOption.values.byName(r['reminder']! as String),
         zoneLabel: r['zone_label']! as String,
+        alert: _alertOf(r['alert']),
       ),
     );
   }
+
+  static AlertType _alertOf(Object? v) =>
+      AlertType.values.asNameMap()[v] ?? AlertType.notification;
 
   static Map<String, Object?> _occurrenceRow(Occurrence o, String now) {
     final d = o.details;
@@ -127,6 +134,7 @@ class SqliteAgendaRepository extends ChangeNotifier
       'end_local': d.end == null ? null : localKey(d.end!),
       'all_day': d.allDay ? 1 : 0,
       'reminder': d.reminder.name,
+      'alert': d.alert.name,
       'status': o.status.name,
       'completed_at': o.completedAt == null ? null : localKey(o.completedAt!),
       'snoozed_until': o.snoozedUntil == null
@@ -149,7 +157,7 @@ class SqliteAgendaRepository extends ChangeNotifier
       originalStart: parseLocalKey(r['original_start']! as String),
       details: EventSpec(
         title: r['title']! as String,
-        category: Category.values.byName(r['category']! as String),
+        category: Category.byId(r['category']! as String),
         note: r['note']! as String,
         start: parseLocalKey(r['start_local']! as String),
         end: end == null ? null : parseLocalKey(end),
@@ -157,6 +165,7 @@ class SqliteAgendaRepository extends ChangeNotifier
         repeat: event.spec.repeat,
         reminder: ReminderOption.values.byName(r['reminder']! as String),
         zoneLabel: event.spec.zoneLabel,
+        alert: _alertOf(r['alert']),
       ),
       status: OccurrenceStatus.values.byName(r['status']! as String),
       completedAt: completed == null ? null : parseLocalKey(completed),
@@ -806,6 +815,73 @@ class SqliteAgendaRepository extends ChangeNotifier
     });
     notifyListeners();
     return cancelled;
+  }
+
+  // ------------------------------------------------------------ kategori
+
+  @override
+  Future<List<CategoryInfo>> categories() async {
+    final rows = await _db.query('categories', orderBy: 'sort ASC, label ASC');
+    return [for (final r in rows) AgendaDatabase.categoryFrom(r)];
+  }
+
+  @override
+  Future<void> saveCategory(CategoryInfo info) async {
+    await _db.insert(
+      'categories',
+      AgendaDatabase.categoryRow(info),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<void> reorderCategories(List<String> ids) async {
+    await _db.transaction((txn) async {
+      for (var i = 0; i < ids.length; i++) {
+        await txn.update(
+          'categories',
+          {'sort': i},
+          where: 'id = ?',
+          whereArgs: [ids[i]],
+        );
+      }
+    });
+    notifyListeners();
+  }
+
+  @override
+  Future<int> countInCategory(String id) async =>
+      Sqflite.firstIntValue(
+        await _db.rawQuery('SELECT COUNT(*) FROM events WHERE category = ?', [
+          id,
+        ]),
+      ) ??
+      0;
+
+  @override
+  Future<int> deleteCategory(String id, {required Category moveTo}) async {
+    if (moveTo.id == id) {
+      throw ArgumentError('Kategori tujuan harus berbeda.');
+    }
+    final moved = await _db.transaction((txn) async {
+      final n = await txn.update(
+        'events',
+        {'category': moveTo.id, 'updated_at': _nowKey},
+        where: 'category = ?',
+        whereArgs: [id],
+      );
+      await txn.update(
+        'occurrences',
+        {'category': moveTo.id, 'updated_at': _nowKey},
+        where: 'category = ?',
+        whereArgs: [id],
+      );
+      await txn.delete('categories', where: 'id = ?', whereArgs: [id]);
+      return n;
+    });
+    notifyListeners();
+    return moved;
   }
 
   // ----------------------------------------------------- data mentah
