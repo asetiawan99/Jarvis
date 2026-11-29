@@ -173,11 +173,35 @@ class _ReminderReadinessScreenState extends State<ReminderReadinessScreen>
                     'sekali agar pengingat aktif kembali.',
               ),
               const _InfoCard(
-                icon: Icons.do_not_disturb_on_outlined,
-                title: 'Jangan Ganggu dan suara',
+                icon: Icons.volume_up_outlined,
+                title: 'Suara pengingat',
                 body:
-                    'Suara dan getar mengikuti pengaturan notifikasi Android. '
-                    'Mode Jangan Ganggu bisa membisukan pengingat.',
+                    'Pengingat berbunyi dengan nada dan volume alarm HP, jadi '
+                    'tetap terdengar walau volume notifikasi kecil. Saat HP '
+                    'dalam mode getar atau senyap, Android hanya menggetarkan '
+                    'pengingat. Bila volume alarm nol, pengingat tidak '
+                    'berbunyi. Mode Jangan Ganggu bisa membisukan pengingat.',
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              FilledButton.tonalIcon(
+                key: const Key('ready-test-sound'),
+                onPressed: reminders == null
+                    ? null
+                    : () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        await reminders.sendTestNotification();
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Notifikasi uji dikirim. Bila tidak berbunyi, '
+                              'naikkan volume alarm atau periksa izin '
+                              'notifikasi.',
+                            ),
+                          ),
+                        );
+                      },
+                icon: const Icon(Icons.notifications_active_outlined),
+                label: const Text('Uji suara pengingat'),
               ),
               const SizedBox(height: AppSpacing.sm),
               OutlinedButton.icon(

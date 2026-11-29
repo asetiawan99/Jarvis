@@ -2,7 +2,7 @@ name: jarvis
 description: "Pengingat Pribadi - agenda dan pengingat offline (Android, Flutter)."
 publish_to: 'none'
 
-version: 0.5.0+5
+version: 0.5.1+6
 
 # Dikunci ke Flutter 3.47.4 stable / Dart 3.13.3 (lihat README dan CLAUDE.md).
 environment:

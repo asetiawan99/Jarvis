@@ -96,6 +96,18 @@ Catatan jujur: 100 perintah disusun bersamaan dengan pengenal pola, jadi bukan u
 
 Kegiatan terdekat + tiga sesudahnya; ketuk membuka RITME. Isi ditulis aplikasi setiap penyelarasan pengingat; widget memilih sendiri yang belum lewat dan memperbarui diri saat kegiatan selesai, ganti hari, jam/zona berubah, atau aplikasi diperbarui. Diuji di emulator (debug dan rilis).
 
+## Revisi setelah uji Galaxy A26 (0.5.1, 29 November 2026)
+
+Keputusan pengguna setelah mencoba APK rilis 0.5.0 di HP; menggantikan PRD bila berbeda.
+
+| No | Temuan di A26 | Perubahan |
+|---|---|---|
+| 1 | Notifikasi muncul tetapi tanpa suara, padahal izin sudah diberikan | Kanal pengingat baru `pengingat_alarm`: volume dan nada alarm HP (`AudioAttributesUsage.alarm`), kepentingan maksimum, getar tetap. Kanal lama `pengingat_kegiatan` dihapus saat aplikasi dibuka (pengaturan kanal Android tidak bisa diubah). Tombol **Uji suara pengingat** di Kesiapan pengingat. Hasil emulator Android 16: mode normal berbunyi nada alarm; **mode getar hanya bergetar** (Android membisukan suara notifikasi saat mode getar, juga yang memakai volume alarm). Perilaku One UI di A26 belum diuji. PRD §10 semula: mengikuti pengaturan notifikasi. |
+| 1b | Ditemukan saat verifikasi emulator | "Gagal memuat data" di Agenda tak lama setelah aplikasi dibuka: tugas latar WorkManager membuka database dengan *single instance* (koneksi dibagi per path dalam satu proses) lalu menutupnya, sehingga database aplikasi ikut tertutup (`database_closed`). Bug sejak Tahap B. Tugas latar kini memakai koneksi sendiri; `RepoQuery` mencatat galat ke logcat. |
+| 2 | Simbol Offline tidak perlu | Chip Offline dihapus dari Beranda dan Chat (PRD UI-02). Aplikasi tetap offline. |
+| 3 | Tombol chat cukup di Beranda | Tombol chat melayang hanya di Beranda; Asisten tetap bisa dibuka dari Pengaturan. |
+| 4 | Pindah bulan harus lewat panah | Geser kiri = bulan berikutnya, geser kanan = bulan sebelumnya, di bagian mana pun pada kalender. Panah tetap ada. |
+
 ## Belum dikerjakan di Tahap D
 
 - Mengubah judul/kategori lewat chat (ubah jadwal saja; judul lewat "Ubah" di kartu atau formulir).

@@ -64,7 +64,10 @@ class _RepoQueryState<T> extends State<RepoQuery<T>> {
                 _loaded = true;
               });
             },
-            onError: (Object e) {
+            onError: (Object e, StackTrace st) {
+              // Dicatat agar galat muat data bisa dilacak lewat logcat.
+              debugPrint('RepoQuery gagal: $e');
+              debugPrint('$st');
               if (!mounted || generation != _generation) return;
               setState(() {
                 _error = e;

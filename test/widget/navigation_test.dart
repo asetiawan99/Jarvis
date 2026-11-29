@@ -15,7 +15,11 @@ void main() {
       expect(find.text('08.00'), findsWidgets);
       expect(find.text('Inspeksi SP 21'), findsOneWidget);
       expect(find.textContaining('Data contoh'), findsOneWidget);
-      expect(find.text('Offline'), findsOneWidget);
+      expect(
+        find.text('Offline'),
+        findsNothing,
+        reason: 'chip Offline dihapus (keputusan pengguna 29 Nov 2026)',
+      );
       expect(find.text('4 terjadwal · 1 selesai'), findsOneWidget);
     },
   );
@@ -28,6 +32,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('November 2026'), findsOneWidget);
     expect(find.text('Impor'), findsOneWidget);
+    expect(
+      find.byKey(const Key('chat-fab')),
+      findsNothing,
+      reason: 'tombol chat hanya di Beranda',
+    );
 
     await tester.tap(find.byKey(const Key('dock-Pengaturan')));
     await tester.pumpAndSettle();
@@ -35,7 +44,7 @@ void main() {
     expect(
       find.byKey(const Key('chat-fab')),
       findsNothing,
-      reason: 'tombol chat hanya di Beranda dan Agenda',
+      reason: 'tombol chat hanya di Beranda',
     );
 
     final popped = await tester.binding.handlePopRoute();
@@ -98,6 +107,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sabtu, 28 November'), findsOneWidget);
     expect(find.text('Shift pagi'), findsOneWidget);
+  });
+
+  testWidgets('Agenda: geser kalender kiri/kanan untuk pindah bulan', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const Key('dock-Agenda')));
+    await tester.pumpAndSettle();
+    expect(find.text('November 2026'), findsOneWidget);
+
+    final calendar = find.byKey(const Key('month-swipe'));
+    // Geser ke kiri dari tengah kotak tanggal: bulan berikutnya.
+    await tester.drag(calendar, const Offset(-200, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Desember 2026'), findsOneWidget);
+
+    // Geser ke kanan dua kali: mundur ke Oktober.
+    await tester.drag(calendar, const Offset(200, 0));
+    await tester.pumpAndSettle();
+    await tester.drag(calendar, const Offset(200, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Oktober 2026'), findsOneWidget);
+
+    // Geseran pendek tidak mengubah bulan; ketuk tanggal tetap berfungsi.
+    await tester.drag(calendar, const Offset(-20, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Oktober 2026'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^Kamis, 15 Oktober 2026')));
+    await tester.pumpAndSettle();
+    expect(find.text('Kamis, 15 Oktober'), findsOneWidget);
   });
 
   testWidgets('Selesai dari Beranda bisa diurungkan', (tester) async {

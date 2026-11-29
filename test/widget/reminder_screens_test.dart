@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jarvis/domain/reminder_planner.dart';
 
 import '../helpers.dart';
 
@@ -55,6 +56,24 @@ void main() {
     await tester.tap(find.text('Kecualikan dari optimasi'));
     await tester.pumpAndSettle();
     expect(find.text('Dikecualikan'), findsOneWidget);
+  });
+
+  testWidgets('Kesiapan: tombol uji suara mengirim notifikasi uji', (
+    tester,
+  ) async {
+    final (services, gateway, _) = await createReminderServices();
+    await pumpApp(tester, services: services);
+    await openReadinessFromSettings(tester);
+
+    final button = find.byKey(const Key('ready-test-sound'));
+    await scrollTo(tester, button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(
+      gateway.shown[ReminderPlanner.testNotificationId],
+      'Uji suara pengingat',
+    );
+    expect(find.textContaining('Notifikasi uji dikirim'), findsOneWidget);
   });
 
   testWidgets('Pengaturan menampilkan status kesiapan yang faktual', (

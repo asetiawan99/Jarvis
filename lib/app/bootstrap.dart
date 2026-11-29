@@ -18,8 +18,13 @@ class CoreServices {
   final SqliteReminderStore store;
   final LocalNotificationsGateway gateway;
 
-  static Future<CoreServices> open(Clock clock) async {
-    final db = await AgendaDatabase.open();
+  /// [background]: tugas latar memakai koneksi database sendiri agar
+  /// penutupannya tidak menutup database aplikasi yang sedang dibuka.
+  static Future<CoreServices> open(
+    Clock clock, {
+    bool background = false,
+  }) async {
+    final db = await AgendaDatabase.open(singleInstance: !background);
     final gateway = LocalNotificationsGateway();
     String zone = '';
     final repository = SqliteAgendaRepository(db, clock, zoneId: () => zone);

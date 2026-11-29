@@ -282,6 +282,15 @@ class ReminderService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Notifikasi uji dari layar Kesiapan pengingat: memakai kanal yang sama
+  /// dengan pengingat sungguhan agar bunyinya bisa diperiksa.
+  Future<void> sendTestNotification() => gateway.show(
+    id: ReminderPlanner.testNotificationId,
+    title: 'Uji suara pengingat',
+    body: 'Bila HP berbunyi, pengingat RITME siap.',
+    hideOnLockScreen: false,
+  );
+
   /// Setelah HP mati/terlewat lama, beberapa pengingat lama bisa tampil
   /// sekaligus. Jika banyak, ganti dengan satu ringkasan.
   Future<void> _summarizeMissed(

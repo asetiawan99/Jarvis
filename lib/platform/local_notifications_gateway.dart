@@ -17,10 +17,32 @@ class LocalNotificationsGateway implements NotificationGateway {
   final FlutterLocalNotificationsPlugin _plugin;
   static bool _tzLoaded = false;
 
-  static const String channelId = 'pengingat_kegiatan';
+  /// Kanal pengingat berbunyi seperti alarm (keputusan pengguna 29 Nov 2026,
+  /// setelah uji Galaxy A26: notifikasi muncul tanpa suara saat volume
+  /// notifikasi kecil atau mode getar). Pengaturan kanal Android tidak bisa
+  /// diubah setelah dibuat, jadi kanal baru memakai ID baru.
+  static const String channelId = 'pengingat_alarm';
   static const String channelName = 'Pengingat kegiatan';
   static const String channelDescription =
-      'Pengingat jadwal pribadi, kuliah, dan pekerjaan.';
+      'Pengingat jadwal pribadi, kuliah, dan pekerjaan. Berbunyi memakai '
+      'volume alarm.';
+
+  /// Kanal lama (bunyi notifikasi biasa), dihapus saat aplikasi dibuka.
+  static const String legacyChannelId = 'pengingat_kegiatan';
+
+  /// Nada alarm bawaan HP.
+  static const AndroidNotificationSound alarmSound =
+      UriAndroidNotificationSound('content://settings/system/alarm_alert');
+
+  /// Konfigurasi kanal pengingat (dipakai juga oleh test).
+  static const AndroidNotificationChannel channel = AndroidNotificationChannel(
+    channelId,
+    channelName,
+    description: channelDescription,
+    importance: Importance.max,
+    sound: alarmSound,
+    audioAttributesUsage: AudioAttributesUsage.alarm,
+  );
 
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
       .resolvePlatformSpecificImplementation<
@@ -44,14 +66,8 @@ class LocalNotificationsGateway implements NotificationGateway {
       ),
       onDidReceiveNotificationResponse: onResponse,
     );
-    await _android?.createNotificationChannel(
-      const AndroidNotificationChannel(
-        channelId,
-        channelName,
-        description: channelDescription,
-        importance: Importance.high,
-      ),
-    );
+    await _android?.deleteNotificationChannel(channelId: legacyChannelId);
+    await _android?.createNotificationChannel(channel);
     return _plugin.getNotificationAppLaunchDetails();
   }
 
@@ -118,8 +134,10 @@ class LocalNotificationsGateway implements NotificationGateway {
     channelId,
     channelName,
     channelDescription: channelDescription,
-    importance: Importance.high,
+    importance: Importance.max,
     priority: Priority.high,
+    sound: alarmSound,
+    audioAttributesUsage: AudioAttributesUsage.alarm,
     category: AndroidNotificationCategory.reminder,
     // Isi disembunyikan di layar kunci secara default (PRD §10).
     visibility: hideOnLockScreen

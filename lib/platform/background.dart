@@ -27,7 +27,10 @@ abstract final class BackgroundReconcile {
   /// Satu kali penyelarasan: dipakai tugas latar dan test manual.
   static Future<void> runOnce() async {
     const clock = SystemClock();
-    final core = await CoreServices.open(clock);
+    // Koneksi terpisah: menutupnya tidak boleh menutup database aplikasi
+    // yang mungkin sedang terbuka di proses yang sama (bug "Gagal memuat
+    // data" ditemukan 29 Nov 2026).
+    final core = await CoreServices.open(clock, background: true);
     try {
       await core.gateway.initialize();
       final prefs = await SharedPreferences.getInstance();

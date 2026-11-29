@@ -64,7 +64,9 @@ class _RootShellState extends State<RootShell> {
     final services = AppScope.of(context);
     final pad = MediaQuery.paddingOf(context);
     final dockBottom = pad.bottom + 12;
-    final showChat = _index != 2; // tombol chat hanya di Beranda dan Agenda
+    // Tombol chat hanya di Beranda (keputusan pengguna 29 Nov 2026, setelah
+    // uji Galaxy A26). Asisten tetap bisa dibuka dari Pengaturan.
+    final showChat = _index == 0;
 
     return PopScope(
       canPop: _index == 0,
