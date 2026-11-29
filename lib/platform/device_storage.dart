@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 class DeviceStorage {
   const DeviceStorage();
 
-  static const _channel = MethodChannel('com.antech.jarvis/device');
+  static const _channel = MethodChannel('com.antech.ritme/device');
 
   Future<int?> freeBytes(String path) async {
     try {

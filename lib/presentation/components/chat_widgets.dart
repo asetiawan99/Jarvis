@@ -21,7 +21,7 @@ class ChatBubble extends StatelessWidget {
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: isUser ? AppColors.lavender : AppColors.surface,
+        color: isUser ? AppColors.primarySoft : AppColors.surface,
         borderRadius: BorderRadius.only(
           topLeft: const Radius.circular(20),
           topRight: const Radius.circular(20),
@@ -60,7 +60,7 @@ class _AssistantAvatar extends StatelessWidget {
       width: 40,
       height: 40,
       decoration: const BoxDecoration(
-        color: AppColors.lavender,
+        color: AppColors.primarySoft,
         shape: BoxShape.circle,
       ),
       child: const Icon(Icons.smart_toy_outlined, color: AppColors.primaryDeep),
@@ -95,7 +95,7 @@ class ActionDraftCard extends StatelessWidget {
     final past = spec.start.isBefore(now);
     final (badgeBg, badgeFg, badgeIcon) = switch (draft.status) {
       DraftStatus.pending => (
-        AppColors.lavender,
+        AppColors.primarySoft,
         AppColors.primaryDeep,
         Icons.description_outlined,
       ),
@@ -117,7 +117,7 @@ class ActionDraftCard extends StatelessWidget {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.cardLarge),
         border: Border.all(
-          color: pending ? AppColors.lavender : AppColors.outline,
+          color: pending ? AppColors.primarySoft : AppColors.outline,
           width: 2,
         ),
       ),

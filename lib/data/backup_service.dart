@@ -154,7 +154,7 @@ class BackupService implements BackupPort {
   @override
   Future<BackupPreview> inspect(Uint8List bytes, String password) async {
     const broken = BackupException(
-      'File ini bukan cadangan Pengingat Pribadi atau sudah rusak.',
+      'File ini bukan cadangan RITME atau sudah rusak.',
     );
     Map<String, Object?> envelope;
     try {

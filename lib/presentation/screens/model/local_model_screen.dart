@@ -90,12 +90,12 @@ class _ActiveCard extends StatelessWidget {
       ),
       RuntimeStatus.notLoaded => (
         'Aktif · dimuat saat chat dipakai',
-        AppColors.lavender,
+        AppColors.primarySoft,
         AppColors.primaryDeep,
       ),
       RuntimeStatus.loading => (
         'Memuat model…',
-        AppColors.lavender,
+        AppColors.primarySoft,
         AppColors.primaryDeep,
       ),
       RuntimeStatus.ready => (
@@ -282,7 +282,7 @@ class _ModelCard extends StatelessWidget {
                   const InfoPill(
                     label: 'Aktif',
                     icon: Icons.check_circle_outline,
-                    background: AppColors.lavender,
+                    background: AppColors.primarySoft,
                     foreground: AppColors.primaryDeep,
                   ),
               ],

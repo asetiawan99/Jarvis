@@ -145,7 +145,7 @@ class _ReminderReadinessScreenState extends State<ReminderReadinessScreen>
                 badLabel: 'Dioptimalkan',
                 body:
                     'One UI bisa menidurkan aplikasi yang jarang dibuka sehingga '
-                    'pengingat tertunda. Kecualikan Pengingat Pribadi dari '
+                    'pengingat tertunda. Kecualikan RITME dari '
                     'optimasi baterai, dan pastikan tidak masuk daftar '
                     '"Aplikasi tidur" di pengaturan Baterai HP.',
                 actionLabel: 'Kecualikan dari optimasi',
@@ -169,7 +169,7 @@ class _ReminderReadinessScreenState extends State<ReminderReadinessScreen>
                 title: 'Paksa berhenti (force stop)',
                 body:
                     'Setelah "Paksa berhenti" di pengaturan aplikasi, Android '
-                    'mematikan semua alarm aplikasi. Buka Pengingat Pribadi '
+                    'mematikan semua alarm aplikasi. Buka RITME '
                     'sekali agar pengingat aktif kembali.',
               ),
               const _InfoCard(
@@ -245,7 +245,7 @@ class _Summary extends StatelessWidget {
     }
     return const NoticeBanner(
       icon: Icons.check_circle_outline,
-      background: AppColors.lavender,
+      background: AppColors.primarySoft,
       foreground: AppColors.primaryDeep,
       message: 'Pengingat siap dan dipasang sebagai alarm tepat waktu.',
     );
@@ -285,7 +285,7 @@ class _CheckCard extends StatelessWidget {
         AppColors.surfaceMuted,
         AppColors.textMuted,
       ),
-      _State.ok => (okLabel, AppColors.lavender, AppColors.primaryDeep),
+      _State.ok => (okLabel, AppColors.primarySoft, AppColors.primaryDeep),
       _State.warning => (badLabel, AppColors.warningSoft, AppColors.warning),
       _State.blocked => (badLabel, AppColors.dangerSoft, AppColors.danger),
     };

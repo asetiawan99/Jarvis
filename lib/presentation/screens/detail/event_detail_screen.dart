@@ -95,7 +95,7 @@ class _DetailBody extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(AppSpacing.xl),
             decoration: BoxDecoration(
-              color: AppColors.lavender,
+              color: AppColors.primarySoft,
               borderRadius: BorderRadius.circular(AppRadius.cardLarge),
             ),
             child: Row(

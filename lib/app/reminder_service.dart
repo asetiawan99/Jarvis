@@ -290,7 +290,7 @@ class ReminderService extends ChangeNotifier {
     await gateway.show(
       id: ReminderPlanner.missedSummaryId,
       title: '${stale.length} pengingat terlewat',
-      body: 'Buka Pengingat Pribadi untuk melihat bagian Terlewat.',
+      body: 'Buka RITME untuk melihat bagian Terlewat.',
       hideOnLockScreen: hide,
     );
   }

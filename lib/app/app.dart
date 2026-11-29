@@ -45,7 +45,7 @@ class _JarvisAppState extends State<JarvisApp> {
     return AppScope(
       services: services,
       child: MaterialApp(
-        title: 'Pengingat Pribadi',
+        title: 'RITME',
         debugShowCheckedModeBanner: false,
         navigatorKey: services.navigatorKey,
         scaffoldMessengerKey: services.messengerKey,

@@ -28,7 +28,7 @@ class NextEventCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final o = occurrence;
     return Material(
-      color: AppColors.warmYellow,
+      color: AppColors.highlight,
       borderRadius: BorderRadius.circular(AppRadius.cardLarge),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

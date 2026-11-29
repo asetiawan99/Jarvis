@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.antech.jarvis"
+    namespace = "com.antech.ritme"
     // flutter_local_notifications 23 mewajibkan compileSdk 37. Ini hanya SDK
     // untuk kompilasi; targetSdk tetap 36 (perilaku runtime tidak berubah).
     compileSdk = 37
@@ -19,8 +19,10 @@ android {
     }
 
     defaultConfig {
-        // Jangan diganti tanpa keputusan pemilik produk (data lokal hilang).
-        applicationId = "com.antech.jarvis"
+        // Keputusan pengguna 29 Nov 2026: com.antech.ritme (sebelumnya
+        // com.antech.jarvis). Jangan diganti lagi tanpa keputusan pemilik
+        // produk: ID baru = aplikasi baru, data lokal versi lama tidak ikut.
+        applicationId = "com.antech.ritme"
         // Tahap B: minSdk 26 (Android 8, kanal notifikasi bawaan), target 36.
         // Galaxy A26 dirilis dengan Android 15, jadi berada jauh di atas batas.
         minSdk = 26
@@ -54,4 +56,6 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Layar pembuka RITME (Android 12+ API SplashScreen, kompatibel ke 8).
+    implementation("androidx.core:core-splashscreen:1.2.0")
 }

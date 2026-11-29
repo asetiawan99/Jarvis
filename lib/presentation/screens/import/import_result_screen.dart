@@ -98,7 +98,7 @@ class ImportResultScreen extends StatelessWidget {
                 const SizedBox(height: AppSpacing.md),
                 const NoticeBanner(
                   icon: Icons.notifications_active_outlined,
-                  background: AppColors.lavender,
+                  background: AppColors.primarySoft,
                   foreground: AppColors.primaryDeep,
                   message:
                       'Kegiatan tersimpan di agenda dan pengingatnya '

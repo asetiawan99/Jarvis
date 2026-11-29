@@ -121,7 +121,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             : Icons.memory_outlined,
                         background: model == null
                             ? AppColors.warningSoft
-                            : AppColors.lavender,
+                            : AppColors.primarySoft,
                         foreground: model == null
                             ? AppColors.warning
                             : AppColors.primaryDeep,

@@ -1,16 +1,18 @@
-package com.antech.jarvis
+package com.antech.ritme
 
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.os.PowerManager
 import android.os.StatFs
 import android.provider.Settings
 import java.io.File
 import java.io.FileInputStream
 import java.security.MessageDigest
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -21,6 +23,12 @@ import io.flutter.plugin.common.MethodChannel
  * Tidak membaca atau mengirim isi kegiatan.
  */
 class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Layar pembuka RITME (Poros di atas ivory) sampai Flutter siap.
+        installSplashScreen()
+        super.onCreate(savedInstanceState)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
@@ -104,6 +112,6 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
-        const val CHANNEL = "com.antech.jarvis/device"
+        const val CHANNEL = "com.antech.ritme/device"
     }
 }
