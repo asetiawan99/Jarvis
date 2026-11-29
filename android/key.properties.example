@@ -1,6 +1,6 @@
 # Salin menjadi android/key.properties (JANGAN di-commit) lalu isi.
 # Path relatif terhadap folder android/app, atau path absolut.
-storeFile=C:/Users/USER/kunci-rilis/ritme-release.jks
+storeFile=E:/Project/Keystore/ritme-release.jks
 storePassword=ISI_SENDIRI
 keyAlias=ritme
 keyPassword=ISI_SENDIRI
