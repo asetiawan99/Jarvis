@@ -120,7 +120,10 @@ class AlarmService : Service() {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setOngoing(true)
             .setAutoCancel(false)
-            .setSilent(true) // nada diputar sendiri lewat volume alarm
+            // Jangan setSilent: Android menekan layar penuh untuk notifikasi
+            // "senyap". Kanal alarm_berbunyi sudah tanpa suara/getar; nada
+            // diputar sendiri lewat volume alarm.
+            .setOnlyAlertOnce(true)
             .setVisibility(
                 if (hide) NotificationCompat.VISIBILITY_PRIVATE else NotificationCompat.VISIBILITY_PUBLIC,
             )

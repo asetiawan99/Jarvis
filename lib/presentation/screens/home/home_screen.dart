@@ -111,14 +111,15 @@ class _HomeContentState extends State<_HomeContent> {
         .where((o) => o.id != next?.id && !o.isOverdue(now))
         .toList();
     final shown = listed.take(HomeScreen.maxTodayRows).toList();
-    final tomorrowItems = items
+    final tomorrowAll = items
         .where(
           (o) =>
               isSameDay(o.start, tomorrow) &&
-              o.status != OccurrenceStatus.dibatalkan &&
-              o.id != next?.id,
+              o.status != OccurrenceStatus.dibatalkan,
         )
         .toList();
+    // Kegiatan berikutnya sudah tampil di kartu atas; tetap dihitung.
+    final tomorrowItems = tomorrowAll.where((o) => o.id != next?.id).toList();
     final tomorrowShown = tomorrowItems
         .take(HomeScreen.maxTomorrowRows)
         .toList();
@@ -232,7 +233,7 @@ class _HomeContentState extends State<_HomeContent> {
                   child: Semantics(
                     header: true,
                     child: Text(
-                      'Besok (${tomorrowItems.length})',
+                      'Besok (${tomorrowAll.length})',
                       style: text.titleMedium,
                     ),
                   ),
@@ -250,7 +251,9 @@ class _HomeContentState extends State<_HomeContent> {
         if (_tomorrowOpen) ...[
           if (tomorrowItems.isEmpty)
             Text(
-              'Belum ada kegiatan besok.',
+              tomorrowAll.isEmpty
+                  ? 'Belum ada kegiatan besok.'
+                  : 'Tidak ada kegiatan lain besok.',
               style: text.bodyMedium?.copyWith(color: AppColors.textMuted),
             ),
           for (final o in tomorrowShown) ...[
@@ -268,7 +271,7 @@ class _HomeContentState extends State<_HomeContent> {
               child: TextButton(
                 key: const Key('home-see-tomorrow'),
                 onPressed: () => widget.onSeeAll(tomorrow),
-                child: Text('Lihat semua besok (${tomorrowItems.length})'),
+                child: Text('Lihat semua besok (${tomorrowAll.length})'),
               ),
             ),
         ],
