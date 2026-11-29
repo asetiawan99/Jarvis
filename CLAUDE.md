@@ -1,4 +1,4 @@
-# Jarvis — Pengingat Pribadi (Android, Flutter, offline)
+# RITME — Reminder Tanggal dan Manajemen Event (Android, Flutter, offline)
 
 Komunikasi dengan pemilik produk (Andi) memakai bahasa Indonesia.
 
@@ -33,7 +33,8 @@ Urutan acuan (PRD §20): keputusan eksplisit terbaru pengguna → PRD → spesif
 - Impor mendukung kalender bulanan (kalender pendidikan); template jadwal siap-impor ada di `docs/template/` (`tool/make_template.py`).
 - Widget layar utama Android: tahap kecil **setelah** Tahap B (keputusan pengguna 28 Nov 2026).
 - Pengujian: coba via Docker dulu, lalu build APK. Uji di HP Samsung Galaxy A26 dilakukan pengguna; jangan mengklaim sudah diuji di HP jika hanya emulator/container.
-- Application ID: `com.antech.jarvis` (diputuskan 28 Nov 2026). Nama tampil: "Pengingat Pribadi". Jangan ganti ID tanpa keputusan pengguna (mengganti ID = uninstall, data lokal hilang).
+- Application ID: `com.antech.ritme` (keputusan pengguna 29 Nov 2026; sebelumnya `com.antech.jarvis`). Nama tampil: "RITME". Logo: paket Poros (`docs/brand/`), palet hijau tua #144B45 + ivory #F6F5F0. Jangan ganti ID tanpa keputusan pengguna (mengganti ID = aplikasi baru, data lokal tidak ikut).
+- Distribusi: sideload; nama paket didaftarkan pemilik produk di Android Developer Console dengan SHA-256 kunci rilis. Build rilis wajib `android/key.properties` (tidak di-commit); tanpa kunci, build rilis sengaja gagal. Lihat `docs/RILIS.md`.
 - Flutter dikunci ke 3.47.4 stable / Dart 3.13.3 (versi di laptop Lenovo LOQ 15IAX9 milik pengguna). pubspec: `sdk: ^3.13.3`.
 - Rilis final: nama paket `com.antech.jarvis` didaftarkan di akun Android Developer milik pengguna. Login dan pengiriman formulir dilakukan pengguna sendiri; Claude menyiapkan APK rilis bertanda tangan (kunci rilis, bukan kunci debug) dan memandu langkahnya. Kunci rilis wajib disimpan aman dan tidak di-commit.
 - Android SDK (Tahap B): minSdk 26, targetSdk 36, compileSdk 37 (diwajibkan flutter_local_notifications 23). Distribusi sideload: izin `SCHEDULE_EXACT_ALARM` diaktifkan pengguna, bukan `USE_EXACT_ALARM`.

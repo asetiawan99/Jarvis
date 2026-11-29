@@ -1,6 +1,6 @@
 # Rencana Tahap D — Asisten lokal
 
-Status: **D-AI Lokal (pemilihan, pemasangan, pergantian model Qwen) dikerjakan 29 November 2026.** Pengenal pola lengkap (ubah/batal/selesai/tunda lewat chat, konteks "yang tadi") dan gerbang 100 perintah **belum** dikerjakan. APK uji HP dibuat setelah Tahap D selesai (keputusan pengguna 29 Nov 2026).
+Status: **Tahap D selesai dikerjakan 29 November 2026** (menunggu uji Galaxy A26): AI Lokal (katalog, unduh, impor file, verifikasi, ganti model), chat ubah/batal/selesai/tunda + konteks, gerbang 100 perintah, widget layar utama, merek RITME, dan persiapan rilis bertanda tangan. APK rilis dibuat setelah pemilik produk membuat kunci rilis (`docs/RILIS.md`).
 
 Lingkup PRD (§3, §11, §12): pengenal pola, konteks singkat, integrasi model lokal, validasi hasil; gerbang kualitas dan kinerja lulus di Galaxy A26.
 
@@ -10,6 +10,14 @@ Lingkup PRD (§3, §11, §12): pengenal pola, konteks singkat, integrasi model l
 - Izin mengunduh Qwen3-0.6B untuk uji (laptop dan emulator).
 - Permintaan lanjutan: **Pengaturan → AI Lokal** dengan katalog tiga model (Ringan 0.6B — rekomendasi A26; Menengah 1.7B; Lanjutan 4B-Instruct-2507 — eksperimental), unduh di aplikasi atas tindakan pengguna, verifikasi ukuran + SHA-256, beberapa model tersimpan, satu dimuat, pergantian dengan pemulihan, semua berjalan offline setelah terpasang.
 - Konsekuensi: APK kini memuat izin `INTERNET` **hanya** untuk unduhan model atas tindakan pengguna. Agenda, chat, dan OCR tetap tidak mengirim data.
+
+### Keputusan lanjutan (29 November 2026)
+
+- Merek **RITME** (Reminder Tanggal dan Manajemen Event, Permata Hati): logo **Poros** (hijau tua #144B45, ivory #F6F5F0) menggantikan paket Prisma; nama di layar HP "RITME".
+- **Application ID `com.antech.ritme`** (sebelumnya `com.antech.jarvis`, belum pernah didaftarkan). Aplikasi lama di HP uji adalah aplikasi terpisah.
+- Warna seluruh UI diselaraskan dengan logo.
+- Distribusi **sideload**; nama paket didaftarkan di **Android Developer Console** (verifikasi developer Android). Lihat `docs/RILIS.md`.
+- Widget layar utama dikerjakan di Tahap D.
 
 ## Mesin inferensi (D0)
 
@@ -60,10 +68,37 @@ Catatan: permintaan menyebut "sekitar 2,6 GB" untuk 4B; file 4-bit Q4_K_M yang d
 
 **Galaxy A26: tertunda** (waktu muat pertama, waktu sampai draf, RAM, stabilitas) — lihat `docs/CEKLIS_UJI_TAHAP_D.md`.
 
+## Chat: tindakan atas kegiatan dan konteks
+
+- `lib/domain/chat_actions.dart`: kata kerja ubah/pindah/geser/undur/majukan, batalkan/hapus/"nggak jadi", tandai selesai/"sudah selesai", tunda N menit/jam/sejam; target dari judul + tanggal; waktu baru setelah "jadi/ke".
+- Konteks: "yang tadi/itu" = kegiatan terakhir dibicarakan; lebih dari satu cocok = pilihan; rangkaian berulang diringkas ke kemunculan terdekat.
+- Kartu tindakan: "Jalankan"/"Jangan"; ubah menampilkan jadwal lama; ubah/batal rangkaian memilih "Kemunculan ini" atau "Rangkaian (N)"; jam ambigu ditanyakan.
+- Model **tidak** dipakai untuk tindakan: saat jenis tindakan dimasukkan ke skema, Qwen3-0.6B mengira pembuatan pengingat sebagai "edit" (gerbang turun ke 81% dengan 5 tebakan). Tindakan ditangani pola secara pasti.
+
+## Gerbang 100 perintah (PRD §12)
+
+`lib/domain/ai/assistant_gate.dart`: 40 buat lengkap, 15 kurang informasi/ambigu, 15 lihat agenda, 20 tindakan, 10 di luar lingkup; tanggal acuan Sabtu 28 Nov 2026 09.00. Rencana sama dengan chat (pola → model bila pola tidak yakin → validasi).
+
+| Jalur | Kasus lengkap benar | Tebakan | Waktu model |
+|---|---|---|---|
+| Pola saja (`flutter test`) | 75/75 | 0 | — |
+| Qwen3-0.6B, laptop (`tool/ai_gate.dart`) | 75/75 | 0 | 58 panggilan; p50 1,8 dtk, p95 2,7 dtk |
+| Qwen3-0.6B, emulator x86_64 4 core, mode pesawat (Alat pengembang) | 75/75 | 0 | 58 panggilan, 1 lewat batas 20 dtk; p50 4,9 dtk, **p95 16,6 dtk**; RAM aplikasi ±1,09 GB |
+
+Catatan jujur: 100 perintah disusun bersamaan dengan pengenal pola, jadi bukan uji independen. Target waktu PRD (p95 ≤ 5 dtk) **belum tercapai di emulator**; ukuran sebenarnya harus diambil di Galaxy A26 (panel uji di Alat pengembang).
+
+## Impor file model, pemanasan
+
+- Impor GGUF dari HP: disalin lewat stream, diterima hanya bila ukuran + SHA-256 sama dengan katalog. Emulator, mode pesawat: 484 MB terpasang ±71 dtk.
+- Pemanasan setelah model aktif dan saat layar chat dibuka; mengalah pada pesan pengguna.
+
+## Widget "RITME · Berikutnya"
+
+Kegiatan terdekat + tiga sesudahnya; ketuk membuka RITME. Isi ditulis aplikasi setiap penyelarasan pengingat; widget memilih sendiri yang belum lewat dan memperbarui diri saat kegiatan selesai, ganti hari, jam/zona berubah, atau aplikasi diperbarui. Diuji di emulator (debug dan rilis).
+
 ## Belum dikerjakan di Tahap D
 
-- Pengenal pola lengkap: ubah, batalkan, tandai selesai, tunda lewat chat; konteks "yang tadi"; kartu tindakan untuk aksi selain buat.
-- Gerbang 100 perintah berlabel dan layar uji kinerja di aplikasi.
-- Impor file model lokal (pemilih file) — akan memakai validasi katalog yang sama.
+- Mengubah judul/kategori lewat chat (ubah jadwal saja; judul lewat "Ubah" di kartu atau formulir).
+- Model 1.7B dan 4B belum pernah diunduh dan dijalankan (katalog terverifikasi saja).
 - Pesan pertama setelah model dimuat lambat di emulator (> 20 detik). Perlu diukur di A26; bila juga lambat: pemanasan model setelah aktif, prompt sistem lebih pendek, atau batas waktu pesan pertama terpisah.
 - Uji Galaxy A26 (waktu muat pertama, waktu sampai draf, RAM, stabilitas): **tertunda**, menunggu APK setelah Tahap D.

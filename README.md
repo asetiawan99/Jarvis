@@ -1,22 +1,23 @@
-# Jarvis — Pengingat Pribadi
+# RITME — Reminder Tanggal dan Manajemen Event (Permata Hati)
 
 Aplikasi Android pribadi (Flutter, offline) untuk mengelola kegiatan pribadi, kuliah, dan pekerjaan lewat agenda dan chat.
 
-> **Status: Tahap D berjalan — AI Lokal (Pengaturan → AI Lokal: unduh, verifikasi, aktifkan, ganti, hapus model Qwen; chat memakai model untuk kalimat bebas, tetap lewat draf).** Sebelumnya: **Tahap C-2 (impor PDF dan foto/OCR).** Agenda tersimpan permanen di SQLite, pengingat berbunyi lewat notifikasi Android, cadangan terenkripsi tersedia, dan jadwal bisa diimpor dari XLSX (tabel atau roster shift), CSV, ICS, PDF teks, PDF scan, foto JPG/PNG (OCR Tesseract di HP), serta kalender bulanan (kalender pendidikan) dengan pratinjau, duplikat, pembaruan, dan pembatalan kelompok. Model AI lokal (Tahap D) **belum** ada. APK untuk uji HP dibuat setelah Tahap D. Lihat [Daftar simulasi](#daftar-simulasi-dan-yang-belum-terintegrasi).
+> **Status: Tahap D selesai, menunggu uji Galaxy A26.** Merek RITME (logo Poros, palet hijau-ivory), widget "RITME · Berikutnya", chat ubah/batal/selesai/tunda, gerbang 100 perintah, dan persiapan rilis bertanda tangan ([docs/RILIS.md](docs/RILIS.md)). Sebelumnya: **AI Lokal (Pengaturan → AI Lokal: unduh, verifikasi, aktifkan, ganti, hapus model Qwen; chat memakai model untuk kalimat bebas, tetap lewat draf).** Sebelumnya: **Tahap C-2 (impor PDF dan foto/OCR).** Agenda tersimpan permanen di SQLite, pengingat berbunyi lewat notifikasi Android, cadangan terenkripsi tersedia, dan jadwal bisa diimpor dari XLSX (tabel atau roster shift), CSV, ICS, PDF teks, PDF scan, foto JPG/PNG (OCR Tesseract di HP), serta kalender bulanan (kalender pendidikan) dengan pratinjau, duplikat, pembaruan, dan pembatalan kelompok. Model AI lokal (Tahap D) **belum** ada. APK untuk uji HP dibuat setelah Tahap D. Lihat [Daftar simulasi](#daftar-simulasi-dan-yang-belum-terintegrasi).
 
 - PRD: [docs/PRD_Pengingat_Pribadi_Android_v1.0.md](docs/PRD_Pengingat_Pribadi_Android_v1.0.md)
 - Rencana Tahap A: [docs/RENCANA_TAHAP_A.md](docs/RENCANA_TAHAP_A.md)
 - Rencana Tahap B (paket, SDK, format cadangan): [docs/RENCANA_TAHAP_B.md](docs/RENCANA_TAHAP_B.md)
 - Rencana Tahap C (impor): [docs/RENCANA_TAHAP_C.md](docs/RENCANA_TAHAP_C.md)
 - Rencana Tahap D (asisten lokal, katalog model): [docs/RENCANA_TAHAP_D.md](docs/RENCANA_TAHAP_D.md)
+- Rilis (kunci, verifikasi developer Android, regulasi): [docs/RILIS.md](docs/RILIS.md) · [Kebijakan privasi](docs/KEBIJAKAN_PRIVASI.md)
 - Mockup UI v1.1: [docs/mockup/ui-v1.1.png](docs/mockup/ui-v1.1.png)
 - Screenshot ukuran Galaxy A26: [docs/screenshots/](docs/screenshots/)
 - Ceklis uji manual di HP: [Tahap A](docs/CEKLIS_UJI_TAHAP_A.md), [Tahap B](docs/CEKLIS_UJI_TAHAP_B.md), [Tahap C-1](docs/CEKLIS_UJI_TAHAP_C1.md), [Tahap C-2](docs/CEKLIS_UJI_TAHAP_C2.md), [Tahap D](docs/CEKLIS_UJI_TAHAP_D.md)
 
 | Identitas | Nilai |
 |---|---|
-| Application ID | `com.antech.jarvis` |
-| Nama tampil | Pengingat Pribadi |
+| Application ID | `com.antech.ritme` |
+| Nama tampil | RITME |
 | Flutter / Dart | **3.47.4** stable / 3.13.3 (dikunci di `pubspec.yaml`) |
 | Min / target / compile SDK | 26 / 36 / 37 (compile 37 diwajibkan plugin notifikasi) |
 | Versi aplikasi | 0.5.0 (Tahap D) |

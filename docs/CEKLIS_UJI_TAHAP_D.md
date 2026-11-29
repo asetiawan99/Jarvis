@@ -52,9 +52,37 @@ Centang `[x]` bila lulus. Catat angka di tabel pengukuran. Bila gagal, tulis yan
 | 3.7 | 10 pesan berturut-turut | Tidak crash, layar tidak membeku | [ ] | |
 | 3.8 | Pengingat dari draf 3.1 (ubah jamnya 2 menit lagi) | Notifikasi muncul dalam mode pesawat | [ ] | |
 
+## 3A. Chat: ubah, batal, selesai, tunda
+
+| No | Pesan | Hasil yang diharapkan | Lulus | Catatan |
+|---|---|---|---|---|
+| 3A.1 | Buat "rapat tim besok jam 8 pagi" → Simpan, lalu "ubah yang tadi jadi jam 10 pagi" | Kartu "Ubah jadwal" dengan "Sebelumnya: … 08.00"; Jalankan → agenda 10.00 | [ ] | |
+| 3A.2 | "batalkan rapat" saat ada dua rapat | Pilihan dua kegiatan | [ ] | |
+| 3A.3 | Kegiatan mingguan → "batalkan kuliah …" | Pilihan "Kemunculan ini" / "Rangkaian (N)" | [ ] | |
+| 3A.4 | "minum obat sudah selesai" | Kartu "Tandai selesai"; Jalankan → selesai | [ ] | |
+| 3A.5 | "tunda 15 menit" setelah notifikasi berbunyi | Pengingat berbunyi lagi 15 menit kemudian | [ ] | |
+| 3A.6 | Tekan "Jangan" di kartu | "Tidak ada yang berubah" | [ ] | |
+
+## 3B. Impor file model dan uji 100 perintah
+
+| No | Langkah | Hasil yang diharapkan | Lulus | Catatan |
+|---|---|---|---|---|
+| 3B.1 | Salin `Qwen3-0.6B-Q4_K_M.gguf` ke Download → AI Lokal → Impor file model dari HP | "Qwen3-0.6B terpasang dari file" | [ ] | detik: |
+| 3B.2 | Impor file lain (mis. PDF) | Ditolak: tidak cocok dengan katalog | [ ] | |
+| 3B.3 | Pengaturan → Alat pengembang → Jalankan uji 100 perintah (mode pesawat) | LULUS GERBANG: YA; catat p50/p95 | [ ] | p50: p95: |
+
+## 3C. Widget dan merek RITME
+
+| No | Langkah | Hasil yang diharapkan | Lulus | Catatan |
+|---|---|---|---|---|
+| 3C.1 | Layar utama → tahan → Widget → RITME · Berikutnya | Kegiatan terdekat dan berikutnya tampil | [ ] | |
+| 3C.2 | Tambah/ubah kegiatan di aplikasi | Widget ikut berubah | [ ] | |
+| 3C.3 | Tunggu kegiatan teratas lewat | Widget menampilkan kegiatan berikutnya | [ ] | |
+| 3C.4 | Ikon aplikasi, layar pembuka, ikon notifikasi, ikon bertema (Android 13+) | Logo Poros RITME | [ ] | |
+
 ## 4. Pengukuran (Galaxy A26)
 
-RAM: Pengaturan → Opsi pengembang → Layanan yang berjalan → Pengingat Pribadi (atau Pengaturan → Perawatan perangkat → Memori).
+RAM: Pengaturan → Opsi pengembang → Layanan yang berjalan → RITME (atau Pengaturan → Perawatan perangkat → Memori).
 
 | Ukuran | Qwen3-0.6B | Qwen3-1.7B (opsional) |
 |---|---|---|
