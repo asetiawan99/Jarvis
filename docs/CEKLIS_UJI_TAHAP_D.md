@@ -99,12 +99,14 @@ Target awal PRD §12: respons hangat sederhana p95 ≤ 5 detik; batas 20 detik l
 
 | No | Langkah | Hasil yang diharapkan | Lulus | Catatan |
 |---|---|---|---|---|
-| 3D.1 | Pengaturan → Kesiapan pengingat → Uji suara pengingat, HP mode getar | Notifikasi "Uji suara pengingat" muncul dan berbunyi nada alarm | [ ] | |
+| 3D.1 | HP mode suara (bukan getar), volume notifikasi 0, volume alarm terdengar → Kesiapan pengingat → Uji suara pengingat | Notifikasi "Uji suara pengingat" muncul dan berbunyi nada alarm | [ ] | |
+| 3D.1b | Sama, tetapi HP mode getar | Catat: hanya getar atau ikut berbunyi (di emulator Android 16 hanya getar) | [ ] | |
 | 3D.2 | Buat pengingat 2 menit lagi, kunci layar | Berbunyi dengan nada alarm saat waktunya | [ ] | |
 | 3D.3 | Pengaturan HP → Aplikasi → RITME → Notifikasi | Hanya satu kategori "Pengingat kegiatan" | [ ] | |
 | 3D.4 | Beranda dan Chat | Tidak ada chip "Offline" | [ ] | |
 | 3D.5 | Tab Agenda | Tidak ada tombol chat melayang; Beranda masih ada | [ ] | |
 | 3D.6 | Agenda: geser kalender ke kiri lalu ke kanan | Pindah ke bulan berikutnya lalu kembali; ketuk tanggal tetap memilih tanggal | [ ] | |
+| 3D.7 | Pasang 0.5.1 di atas 0.5.0, buka Agenda, pindah bulan beberapa kali dalam 1 menit pertama | Tidak muncul "Gagal memuat data"; kegiatan lama tetap ada | [ ] | |
 
 ## Bukan bug di tahap ini
 

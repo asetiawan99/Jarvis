@@ -176,11 +176,11 @@ class _ReminderReadinessScreenState extends State<ReminderReadinessScreen>
                 icon: Icons.volume_up_outlined,
                 title: 'Suara pengingat',
                 body:
-                    'Pengingat berbunyi dengan nada dan volume alarm HP, juga '
-                    'saat HP dalam mode getar. Bila volume alarm nol, '
-                    'pengingat tidak berbunyi. Jangan Ganggu yang mengizinkan '
-                    'alarm ikut membunyikan pengingat; bila alarm tidak '
-                    'diizinkan, pengingat tetap diam.',
+                    'Pengingat berbunyi dengan nada dan volume alarm HP, jadi '
+                    'tetap terdengar walau volume notifikasi kecil. Saat HP '
+                    'dalam mode getar atau senyap, Android hanya menggetarkan '
+                    'pengingat. Bila volume alarm nol, pengingat tidak '
+                    'berbunyi. Mode Jangan Ganggu bisa membisukan pengingat.',
               ),
               const SizedBox(height: AppSpacing.sm),
               FilledButton.tonalIcon(

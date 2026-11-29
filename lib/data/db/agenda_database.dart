@@ -250,9 +250,20 @@ abstract final class AgendaDatabase {
   );
 
   /// Membuka database aplikasi di direktori database bawaan Android.
-  static Future<Database> open({DatabaseFactory? factory}) async {
+  ///
+  /// [singleInstance] harus `false` untuk isolate latar (WorkManager):
+  /// sqflite Android berbagi satu koneksi per path di seluruh proses untuk
+  /// pembukaan single instance, sehingga `close()` dari isolate latar ikut
+  /// menutup database aplikasi yang sedang terbuka ("database_closed").
+  static Future<Database> open({
+    DatabaseFactory? factory,
+    bool singleInstance = true,
+  }) async {
     final f = factory ?? databaseFactory;
     final dir = await f.getDatabasesPath();
-    return f.openDatabase('$dir/$fileName', options: options());
+    return f.openDatabase(
+      '$dir/$fileName',
+      options: options(singleInstance: singleInstance),
+    );
   }
 }
