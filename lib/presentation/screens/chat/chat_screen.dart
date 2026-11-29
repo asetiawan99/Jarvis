@@ -70,7 +70,12 @@ class _ChatScreenState extends State<ChatScreen> {
     final chat = AppScope.of(context).chat;
     final ok = await chat.saveDraft(draft.id);
     if (!mounted) return;
-    showStatus(context, ok ? 'Tersimpan di agenda.' : 'Gagal menyimpan.');
+    showStatus(
+      context,
+      ok
+          ? (draft.isCreate ? 'Tersimpan di agenda.' : 'Sudah dijalankan.')
+          : 'Tidak ada yang berubah.',
+    );
     _scrollToEnd();
     if (ok) await ReminderFeedback.maybeAskPermission(context);
   }
@@ -273,6 +278,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 onEdit: () => _editDraft(draft),
                 onSave: () => _saveDraft(draft),
                 onCancel: () => chat.cancelDraft(draft.id),
+                onScope: (v) => chat.setDraftScope(draft.id, v),
               ),
             ],
             if (m.offerForm) ...[

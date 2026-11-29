@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import '../chat_actions.dart';
 import '../chat_interpreter.dart';
 import '../clock.dart';
 import '../models.dart';
+import '../roster.dart';
 
 /// Keluaran terstruktur model lokal (PRD §11). Model hanya MENGUSULKAN;
 /// tanggal relatif dihitung aplikasi secara deterministik, dan hasilnya
@@ -13,7 +15,15 @@ const assistantSchema = <String, Object?>{
   'properties': {
     'intent': {
       'type': 'string',
-      'enum': ['create', 'query', 'unknown'],
+      'enum': [
+        'create',
+        'query',
+        'edit',
+        'cancel',
+        'done',
+        'snooze',
+        'unknown',
+      ],
     },
     'title': {'type': 'string', 'maxLength': 80},
     'date': {'type': 'string', 'maxLength': 40},
@@ -30,10 +40,10 @@ const assistantSchema = <String, Object?>{
 const assistantSystemPrompt = '''
 Kamu pengurai perintah untuk aplikasi pengingat berbahasa Indonesia.
 Ubah pesan pengguna menjadi JSON. Jangan menjawab dengan kalimat.
-- intent: "create" bila pengguna ingin membuat pengingat/kegiatan, "query" bila ingin melihat agenda/jadwal, selain itu "unknown".
+- intent: "create" membuat pengingat baru; "query" melihat agenda; "edit" memindah jadwal kegiatan yang ada; "cancel" membatalkan; "done" menandai selesai; "snooze" menunda; selain itu "unknown".
 - title: nama kegiatan singkat tanpa kata tanggal/jam (kosong bila tidak ada).
-- date: SALIN ungkapan tanggal persis seperti ditulis pengguna, mis. "besok", "lusa", "senin", "5 desember" (kosong bila tidak ada). Jangan menghitung tanggal.
-- time: SALIN ungkapan jam persis seperti ditulis, mis. "jam 8 malam", "19.30" (kosong bila tidak ada). Jangan menebak pagi/malam.
+- date: SALIN ungkapan tanggal (untuk edit: tanggal BARU) persis seperti ditulis, mis. "besok", "senin" (kosong bila tidak ada). Jangan menghitung.
+- time: SALIN ungkapan jam (untuk edit: jam BARU; untuk snooze: lama, mis. "15 menit") persis seperti ditulis (kosong bila tidak ada). Jangan menebak pagi/malam.
 - category: pribadi, kuliah, pekerjaan, atau none.
 Contoh: "besok jam 7 pagi rapat tim" -> {"intent":"create","title":"Rapat tim","date":"besok","time":"jam 7 pagi","category":"pekerjaan"}
 Contoh: "apa saja agendaku lusa?" -> {"intent":"query","title":"","date":"lusa","time":"","category":"none"}''';
@@ -41,6 +51,7 @@ Contoh: "apa saja agendaku lusa?" -> {"intent":"query","title":"","date":"lusa",
 class ModelCommand {
   const ModelCommand({
     required this.intent,
+    this.action,
     this.title = '',
     this.date = '',
     this.time = '',
@@ -48,6 +59,9 @@ class ModelCommand {
   });
 
   final ChatIntent intent;
+
+  /// Tindakan atas kegiatan yang ada (ubah/batal/selesai/tunda).
+  final ActionKind? action;
   final String title;
   final String date;
   final String time;
@@ -66,10 +80,21 @@ class ModelCommand {
     final intent = switch (j['intent']) {
       'create' => ChatIntent.create,
       'query' => ChatIntent.query,
-      'unknown' => ChatIntent.unknown,
+      'unknown' ||
+      'edit' ||
+      'cancel' ||
+      'done' ||
+      'snooze' => ChatIntent.unknown,
       _ => null,
     };
     if (intent == null) return null;
+    final action = switch (j['intent']) {
+      'edit' => ActionKind.edit,
+      'cancel' => ActionKind.delete,
+      'done' => ActionKind.done,
+      'snooze' => ActionKind.snooze,
+      _ => null,
+    };
     String str(String k, int max) {
       final v = j[k];
       if (v is! String) return '';
@@ -79,6 +104,7 @@ class ModelCommand {
 
     return ModelCommand(
       intent: intent,
+      action: action,
       title: str('title', 80),
       date: str('date', 40),
       time: str('time', 30),
@@ -88,6 +114,41 @@ class ModelCommand {
         'pekerjaan' => Category.pekerjaan,
         _ => null,
       },
+    );
+  }
+
+  /// Tindakan atas kegiatan yang ada; null bila bukan tindakan. Kata judul
+  /// dan ungkapan waktu yang tidak tertulis di pesan pengguna dibuang.
+  ActionRequest? toAction(String userText, DateTime now) {
+    final kind = action;
+    if (kind == null) return null;
+    final query = _grounded(title, userText)
+        ? normalizeTitle(interpret(title, now).title ?? '')
+        : '';
+    final date = _grounded(this.date, userText) ? this.date : '';
+    final time = _grounded(this.time, userText) ? this.time : '';
+    final next = interpret(
+      '$date ${time.isEmpty || time.contains(RegExp('jam|pukul')) ? time : 'jam $time'}',
+      now,
+    );
+    Duration? snooze;
+    if (kind == ActionKind.snooze) {
+      final m = RegExp(r'(\d{1,3})\s*(menit|mnt|jam)').firstMatch(time);
+      snooze = m == null
+          ? const Duration(minutes: 10)
+          : (m[2]!.startsWith('jam')
+                ? Duration(hours: int.parse(m[1]!))
+                : Duration(minutes: int.parse(m[1]!)));
+    }
+    return ActionRequest(
+      kind: kind,
+      query: query,
+      refersBack: query.isEmpty,
+      newDate: kind == ActionKind.edit && date.isNotEmpty ? next.date : null,
+      newHour: kind == ActionKind.edit && time.isNotEmpty ? next.hour : null,
+      newMinute: next.minute,
+      newPeriod: next.period,
+      snooze: snooze,
     );
   }
 
