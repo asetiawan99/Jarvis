@@ -118,7 +118,7 @@ class _DetailBody extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        o.allDay ? 'Seharian' : IdFormat.timeRange(o),
+                        o.allDay ? 'Tanpa jam' : IdFormat.timeRange(o),
                         style: o.allDay || o.end != null
                             ? text.headlineMedium?.copyWith(
                                 fontWeight: FontWeight.w800,

@@ -13,7 +13,6 @@ import '../../components/event_cards.dart';
 import '../../components/layout.dart';
 import '../../components/repo_query.dart';
 import '../../components/state_views.dart';
-import '../../components/week_strip.dart';
 import '../../format/id_format.dart';
 import '../../theme/tokens.dart';
 import '../../components/reminder_banners.dart';
@@ -29,7 +28,8 @@ class HomeScreen extends StatelessWidget {
   final ValueNotifier<DateTime> selectedDate;
   final ValueChanged<DateTime> onSeeAll;
 
-  static const int maxTodayRows = 3;
+  static const int maxTodayRows = 4;
+  static const int maxTomorrowRows = 3;
 
   @override
   Widget build(BuildContext context) {
@@ -37,32 +37,23 @@ class HomeScreen extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: ListenableBuilder(
-        listenable: Listenable.merge([selectedDate, services.settings]),
+        listenable: services.settings,
         builder: (context, _) {
           final now = services.clock.now();
           final today = dateOnly(now);
-          final selected = selectedDate.value;
           return SimulatedState(
             screen: SimScreen.beranda,
             builder: (context, forceEmpty) => RepoQuery<List<Occurrence>>(
-              queryKey: selected,
+              queryKey: today,
               query: (repo) => repo.occurrencesBetween(
-                _min(
-                  DateTime(today.year, today.month, today.day - 30),
-                  selected,
-                ),
-                _max(
-                  DateTime(today.year, today.month, today.day + 400),
-                  DateTime(selected.year, selected.month, selected.day + 1),
-                ),
+                DateTime(today.year, today.month, today.day - 30),
+                DateTime(today.year, today.month, today.day + 400),
               ),
               builder: (context, all) => _HomeContent(
                 items: forceEmpty ? const [] : all,
                 now: now,
-                selected: selected,
                 name: services.settings.displayName,
                 isSample: services.repository.isSampleData,
-                onSelectDay: (d) => selectedDate.value = d,
                 onSeeAll: onSeeAll,
               ),
             ),
@@ -71,37 +62,42 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
-
-  static DateTime _min(DateTime a, DateTime b) => a.isBefore(b) ? a : b;
-  static DateTime _max(DateTime a, DateTime b) => a.isAfter(b) ? a : b;
 }
 
-class _HomeContent extends StatelessWidget {
+class _HomeContent extends StatefulWidget {
   const _HomeContent({
     required this.items,
     required this.now,
-    required this.selected,
     required this.name,
     required this.isSample,
-    required this.onSelectDay,
     required this.onSeeAll,
   });
 
   final List<Occurrence> items;
   final DateTime now;
-  final DateTime selected;
   final String name;
   final bool isSample;
-  final ValueChanged<DateTime> onSelectDay;
   final ValueChanged<DateTime> onSeeAll;
+
+  @override
+  State<_HomeContent> createState() => _HomeContentState();
+}
+
+/// Beranda tanpa strip 7 hari (keputusan pengguna 30 Nov 2026): kegiatan
+/// berikutnya, Hari ini, lalu Besok yang bisa dilipat.
+class _HomeContentState extends State<_HomeContent> {
+  bool _tomorrowOpen = true;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final now = widget.now;
+    final items = widget.items;
     final today = dateOnly(now);
+    final tomorrow = DateTime(today.year, today.month, today.day + 1);
     final next = nextUpcoming(items, now);
-    final dayItems = items.where((o) => isSameDay(o.start, selected)).toList();
-    final summary = summarize(dayItems);
+    final todayItems = items.where((o) => isSameDay(o.start, today)).toList();
+    final summary = summarize(todayItems);
     final overdue =
         items
             .where(
@@ -111,14 +107,21 @@ class _HomeContent extends StatelessWidget {
             )
             .toList()
           ..sort((a, b) => b.start.compareTo(a.start));
-    final listed = dayItems
+    final listed = todayItems
         .where((o) => o.id != next?.id && !o.isOverdue(now))
         .toList();
     final shown = listed.take(HomeScreen.maxTodayRows).toList();
-    final isToday = isSameDay(selected, today);
-    final dayLabel = isToday
-        ? 'Agenda hari ini'
-        : 'Agenda ${IdFormat.dayMonth(selected)}';
+    final tomorrowItems = items
+        .where(
+          (o) =>
+              isSameDay(o.start, tomorrow) &&
+              o.status != OccurrenceStatus.dibatalkan &&
+              o.id != next?.id,
+        )
+        .toList();
+    final tomorrowShown = tomorrowItems
+        .take(HomeScreen.maxTomorrowRows)
+        .toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -128,29 +131,15 @@ class _HomeContent extends StatelessWidget {
         AppSpacing.bottomClearance,
       ),
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text('Halo, $name', style: text.headlineMedium),
-                  ),
-                  Text(
-                    IdFormat.fullDate(now),
-                    style: text.bodyMedium?.copyWith(
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        Semantics(
+          header: true,
+          child: Text('Halo, ${widget.name}', style: text.headlineMedium),
         ),
-        if (isSample) ...[
+        Text(
+          IdFormat.fullDate(now),
+          style: text.bodyMedium?.copyWith(color: AppColors.textMuted),
+        ),
+        if (widget.isSample) ...[
           const SizedBox(height: AppSpacing.sm),
           const Align(
             alignment: Alignment.centerLeft,
@@ -160,8 +149,6 @@ class _HomeContent extends StatelessWidget {
           ),
         ],
         const ReminderBanners(),
-        const SizedBox(height: AppSpacing.lg),
-        WeekStrip(selected: selected, today: today, onSelected: onSelectDay),
         const SizedBox(height: AppSpacing.lg),
         if (next != null)
           NextEventCard(
@@ -176,29 +163,8 @@ class _HomeContent extends StatelessWidget {
             title: 'Tidak ada kegiatan berikutnya',
             message: 'Tambahkan pengingat lewat formulir atau Asisten.',
             actionLabel: 'Tambah pengingat',
-            onAction: () =>
-                AppRoutes.openCreate(context, initialDate: selected),
+            onAction: () => AppRoutes.openCreate(context, initialDate: today),
           ),
-        const SizedBox(height: AppSpacing.md),
-        Semantics(
-          label:
-              '${isToday ? 'Hari ini' : IdFormat.dayMonth(selected)}: '
-              '${summary.total} kegiatan, ${summary.done} selesai',
-          excludeSemantics: true,
-          child: Row(
-            children: [
-              const Icon(Icons.check, size: 18, color: AppColors.textMuted),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  '${summary.total} terjadwal · ${summary.done} selesai'
-                  '${isToday ? '' : ' (${IdFormat.shortDate(selected)})'}',
-                  style: text.bodyMedium?.copyWith(color: AppColors.textMuted),
-                ),
-              ),
-            ],
-          ),
-        ),
         if (overdue.isNotEmpty) ...[
           SectionTitle('Terlewat (${overdue.length})'),
           for (final o in overdue.take(3)) ...[
@@ -210,10 +176,25 @@ class _HomeContent extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
           ],
         ],
-        SectionTitle(dayLabel),
+        SectionTitle(
+          'Hari ini',
+          // Flexible: teks 200% tidak meluap ke kanan.
+          trailing: Flexible(
+            child: Semantics(
+              label:
+                  'Hari ini: ${summary.total} kegiatan, ${summary.done} selesai',
+              excludeSemantics: true,
+              child: Text(
+                '${summary.total} terjadwal · ${summary.done} selesai',
+                textAlign: TextAlign.end,
+                style: text.bodySmall?.copyWith(color: AppColors.textMuted),
+              ),
+            ),
+          ),
+        ),
         if (listed.isEmpty)
           Text(
-            dayItems.isEmpty
+            todayItems.isEmpty
                 ? 'Tidak ada kegiatan pada hari ini.'
                 : 'Tidak ada kegiatan lain.',
             style: text.bodyMedium?.copyWith(color: AppColors.textMuted),
@@ -232,23 +213,79 @@ class _HomeContent extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: TextButton(
               key: const Key('home-see-all'),
-              onPressed: () => onSeeAll(selected),
+              onPressed: () => widget.onSeeAll(today),
               child: Text(
-                'Lihat semua (${math.max(listed.length, dayItems.length)})',
+                'Lihat semua (${math.max(listed.length, todayItems.length)})',
               ),
             ),
           ),
-        const SizedBox(height: AppSpacing.md),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            key: const Key('home-add'),
-            onPressed: () =>
-                AppRoutes.openCreate(context, initialDate: selected),
-            icon: const Icon(Icons.add),
-            label: const Text('Pengingat'),
+        const SizedBox(height: AppSpacing.sm),
+        InkWell(
+          key: const Key('home-tomorrow-toggle'),
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          onTap: () => setState(() => _tomorrowOpen = !_tomorrowOpen),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Besok (${tomorrowItems.length})',
+                      style: text.titleMedium,
+                    ),
+                  ),
+                ),
+                Icon(
+                  _tomorrowOpen ? Icons.expand_less : Icons.expand_more,
+                  semanticLabel: _tomorrowOpen
+                      ? 'Sembunyikan besok'
+                      : 'Tampilkan besok',
+                ),
+              ],
+            ),
           ),
         ),
+        if (_tomorrowOpen) ...[
+          if (tomorrowItems.isEmpty)
+            Text(
+              'Belum ada kegiatan besok.',
+              style: text.bodyMedium?.copyWith(color: AppColors.textMuted),
+            ),
+          for (final o in tomorrowShown) ...[
+            AgendaRow(
+              occurrence: o,
+              now: now,
+              showCategory: true,
+              onTap: () => AppRoutes.openDetail(context, o.id),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          if (tomorrowItems.length > tomorrowShown.length)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('home-see-tomorrow'),
+                onPressed: () => widget.onSeeAll(tomorrow),
+                child: Text('Lihat semua besok (${tomorrowItems.length})'),
+              ),
+            ),
+        ],
+        // Saat kosong, tombol tambah sudah ada di kartu atas.
+        if (next != null) ...[
+          const SizedBox(height: AppSpacing.lg),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: const Key('home-add'),
+              onPressed: () =>
+                  AppRoutes.openCreate(context, initialDate: today),
+              icon: const Icon(Icons.add),
+              label: const Text('Tambah pengingat'),
+            ),
+          ),
+        ],
       ],
     );
   }

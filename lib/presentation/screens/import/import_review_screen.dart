@@ -289,7 +289,7 @@ class _ImportReviewScreenState extends State<ImportReviewScreen> {
 
 String _when(EventSpec spec) {
   final date = '${IdFormat.dayShort(spec.start)}, ${IdFormat.date(spec.start)}';
-  if (spec.allDay) return '$date · Seharian';
+  if (spec.allDay) return '$date · Tanpa jam';
   final end = spec.end;
   final next =
       end != null &&

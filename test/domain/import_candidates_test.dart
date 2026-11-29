@@ -152,7 +152,7 @@ void main() {
       expect(c[3].blocked, isTrue, reason: 'judul kosong');
       expect(c[4].problem, contains('tidak ada di kalender'));
       expect(c[5].spec.allDay, isTrue, reason: 'tanpa jam → seharian');
-      expect(c[5].note, contains('seharian'));
+      expect(c[5].note, contains('tanpa jam'));
     });
   });
 

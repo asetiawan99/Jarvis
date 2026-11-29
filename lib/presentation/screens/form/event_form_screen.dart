@@ -395,7 +395,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
                 SwitchListTile(
                   key: const Key('form-allday'),
                   secondary: const Icon(Icons.wb_sunny_outlined),
-                  title: const Text('Seharian'),
+                  title: const Text('Tanpa jam'),
                   value: _allDay,
                   onChanged: (v) => _update(() => _allDay = v),
                 ),

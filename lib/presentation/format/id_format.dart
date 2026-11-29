@@ -73,7 +73,7 @@ abstract final class IdFormat {
 
   /// Rentang jam kegiatan, termasuk penanda akhir esok hari.
   static String timeRange(Occurrence o) {
-    if (o.allDay) return 'Seharian';
+    if (o.allDay) return 'Tanpa jam';
     final end = o.end;
     if (end == null) return time(o.start);
     final nextDay = !isSameDay(end, o.start) ? ' (esok)' : '';

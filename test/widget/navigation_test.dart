@@ -24,6 +24,22 @@ void main() {
     },
   );
 
+  testWidgets('Beranda: tanpa strip 7 hari, ada Hari ini dan Besok', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    expect(find.text('Sen'), findsNothing, reason: 'strip tanggal dihapus');
+    expect(find.text('Hari ini'), findsOneWidget);
+    final toggle = find.byKey(const Key('home-tomorrow-toggle'));
+    await scrollTo(tester, toggle);
+    expect(find.textContaining('Besok ('), findsOneWidget);
+    await scrollTo(tester, find.text('Shift pagi'));
+    expect(find.text('Shift pagi'), findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.text('Shift pagi'), findsNothing, reason: 'Besok dilipat');
+  });
+
   testWidgets('dock berpindah tab dan back Android kembali ke Beranda', (
     tester,
   ) async {

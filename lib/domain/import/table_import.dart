@@ -343,7 +343,9 @@ CandidateBuild buildTableCandidates(
             ? CandidateStatus.baru
             : CandidateStatus.bermasalah,
         problem: problems.isEmpty ? null : problems.join(' '),
-        note: allDay ? 'Tanpa jam: disimpan sebagai kegiatan seharian.' : null,
+        note: allDay
+            ? 'Tidak ada jam: disimpan sebagai kegiatan tanpa jam.'
+            : null,
       ),
     );
   }
