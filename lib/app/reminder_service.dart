@@ -139,6 +139,7 @@ class ReminderService extends ChangeNotifier {
   }
 
   Future<void> _reconcileOnce() async {
+    await _applyAlarmSnoozes();
     final now = clock.now();
     final zone = await gateway.currentZoneId();
     final zoneFrom = await _trackZone(zone);
@@ -181,7 +182,8 @@ class ReminderService extends ChangeNotifier {
       existing: existing,
       nowMs: now.millisecondsSinceEpoch,
       hashOf: (d) =>
-          '${d.fireAtMs}|${d.title}|${d.body}|${exact ? 1 : 0}|${hide ? 1 : 0}',
+          '${d.fireAtMs}|${d.title}|${d.body}|${exact ? 1 : 0}|${hide ? 1 : 0}'
+          '${d.alarm ? '|alarm' : ''}',
       isStillActive: stillActive.contains,
     );
 
@@ -198,7 +200,7 @@ class ReminderService extends ChangeNotifier {
       final r = p.reminder;
       // Ganti isi: batalkan dulu agar notifikasi lama yang tampil hilang.
       if (p.replaces) await gateway.cancel(p.notificationId);
-      await gateway.schedule(
+      final ok = await gateway.schedule(
         id: p.notificationId,
         title: r.title,
         body: r.body,
@@ -206,7 +208,14 @@ class ReminderService extends ChangeNotifier {
         fireAtLocal: r.fireAtLocal,
         exact: exact,
         hideOnLockScreen: hide,
+        alarm: r.alarm,
       );
+      if (!ok) {
+        // Belum terpasang (mis. alarm dari tugas latar): jangan dicatat
+        // agar dipasang pada penyelarasan berikutnya.
+        if (p.replaces) removed.add(r.occurrenceId);
+        continue;
+      }
       upserts.add(
         ScheduledReminder(
           occurrenceId: r.occurrenceId,
@@ -290,6 +299,29 @@ class ReminderService extends ChangeNotifier {
     body: 'Bila HP berbunyi, pengingat RITME siap.',
     hideOnLockScreen: false,
   );
+
+  /// Menerapkan "Tunda" yang dipilih di layar alarm ke agenda. Alarm
+  /// tundaannya sudah dipasang Android; di sini hanya waktunya dicatat
+  /// agar tampilan dan penyelarasan berikutnya sesuai. Hanya di aplikasi
+  /// (tugas latar tidak punya repository untuk menulis).
+  Future<void> _applyAlarmSnoozes() async {
+    final repo = repository;
+    if (repo == null) return;
+    final List<AlarmSnooze> snoozes;
+    try {
+      snoozes = await gateway.takeAlarmSnoozes();
+    } on Object {
+      return;
+    }
+    for (final s in snoozes) {
+      try {
+        final o = await repo.occurrence(s.occurrenceId);
+        if (o != null && o.isActive) await repo.snooze(o.id, s.until);
+      } on Object {
+        // Kegiatan sudah dihapus/selesai: abaikan.
+      }
+    }
+  }
 
   /// Setelah HP mati/terlewat lama, beberapa pengingat lama bisa tampil
   /// sekaligus. Jika banyak, ganti dengan satu ringkasan.

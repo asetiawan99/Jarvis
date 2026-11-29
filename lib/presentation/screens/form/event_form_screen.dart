@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/app_scope.dart';
+import '../../../domain/category_catalog.dart';
 import '../../../domain/clock.dart';
 import '../../../domain/models.dart';
 import '../../../domain/recurrence.dart';
@@ -59,6 +60,11 @@ class _EventFormScreenState extends State<EventFormScreen> {
   Set<int> _weekdays = {};
   DateTime? _until;
   ReminderOption _reminder = ReminderOption.atStart;
+
+  /// Notifikasi atau alarm. Mengikuti bawaan kategori sampai pengguna
+  /// memilih sendiri.
+  AlertType _alert = AlertType.notification;
+  bool _alertChosen = false;
   bool _dirty = false;
   bool _saving = false;
   bool _initialized = false;
@@ -88,7 +94,12 @@ class _EventFormScreenState extends State<EventFormScreen> {
       _weekdays = {...spec.repeat.weekdays};
       _until = spec.repeat.until;
       _reminder = spec.reminder;
+      _alert = spec.alert;
+      // Draf chat/impor membawa bawaan kategori; kegiatan tersimpan membawa
+      // pilihan pengguna.
+      _alertChosen = widget.occurrence != null;
     } else {
+      _alert = defaultAlertFor(_category);
       final base = widget.initialDate ?? now;
       _date = dateOnly(base);
       // Jam awal: jam bulat berikutnya. Pengguna tetap memilih/meninjau.
@@ -153,6 +164,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
       ),
       reminder: _allDay ? ReminderOption.none : _reminder,
       zoneLabel: AppScope.of(context).clock.zoneLabel,
+      alert: _alert,
     );
   }
 
@@ -467,7 +479,10 @@ class _EventFormScreenState extends State<EventFormScreen> {
                           ? CategoryStyle.of(c).dot
                           : AppColors.outline,
                     ),
-                    onSelected: (_) => _update(() => _category = c),
+                    onSelected: (_) => _update(() {
+                      _category = c;
+                      if (!_alertChosen) _alert = defaultAlertFor(c);
+                    }),
                   ),
               ],
             ),
@@ -558,11 +573,9 @@ class _EventFormScreenState extends State<EventFormScreen> {
             const SectionTitle('Pengingat'),
             if (_allDay)
               const NoticeBanner(
-                message:
-                    'Kegiatan seharian tidak mengirim notifikasi kecuali kamu '
-                    'memilih jam pengingat (tersedia di Tahap B).',
+                message: 'Kegiatan tanpa jam tidak mengirim pengingat.',
               )
-            else
+            else ...[
               DropdownButtonFormField<ReminderOption>(
                 isExpanded: true,
                 key: const Key('form-reminder'),
@@ -575,6 +588,44 @@ class _EventFormScreenState extends State<EventFormScreen> {
                 onChanged: (r) =>
                     _update(() => _reminder = r ?? ReminderOption.atStart),
               ),
+              if (_reminder != ReminderOption.none) ...[
+                const SizedBox(height: AppSpacing.md),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<AlertType>(
+                    key: const Key('form-alert'),
+                    segments: const [
+                      ButtonSegment(
+                        value: AlertType.notification,
+                        label: Text('Notifikasi'),
+                        icon: Icon(Icons.notifications_outlined),
+                      ),
+                      ButtonSegment(
+                        value: AlertType.alarm,
+                        label: Text('Alarm'),
+                        icon: Icon(Icons.alarm),
+                      ),
+                    ],
+                    selected: {_alert},
+                    onSelectionChanged: (s) => _update(() {
+                      _alert = s.first;
+                      _alertChosen = true;
+                    }),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, left: 4),
+                  child: Text(
+                    _alert == AlertType.alarm
+                        ? 'Layar alarm penuh, berbunyi walau HP senyap sampai '
+                              'dimatikan (maks. 10 menit).'
+                        : 'Notifikasi biasa; saat HP getar/senyap hanya '
+                              'bergetar.',
+                    style: text.bodySmall?.copyWith(color: AppColors.textMuted),
+                  ),
+                ),
+              ],
+            ],
             const SectionTitle('Catatan'),
             TextField(
               key: const Key('form-note'),

@@ -29,4 +29,21 @@ class DeviceSettings {
   Future<bool> openNotificationSettings() => _call('openNotificationSettings');
 
   Future<bool> openAppSettings() => _call('openAppSettings');
+
+  /// Android 14+: izin "notifikasi layar penuh" untuk layar alarm.
+  Future<bool> canUseFullScreenIntent() => _call('canUseFullScreenIntent');
+
+  Future<bool> openFullScreenIntentSettings() =>
+      _call('openFullScreenIntentSettings');
+
+  /// Membunyikan alarm uji [seconds] detik lagi.
+  Future<void> testAlarm({int seconds = 5}) async {
+    try {
+      await _channel.invokeMethod<void>('testAlarm', {'seconds': seconds});
+    } on PlatformException {
+      // Tidak fatal.
+    } on MissingPluginException {
+      // Test/emulator tanpa kanal.
+    }
+  }
 }

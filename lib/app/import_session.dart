@@ -10,6 +10,7 @@ import '../data/import/csv_reader.dart';
 import '../data/import/ics_time.dart';
 import '../data/import/xlsx_reader.dart';
 import '../domain/agenda_repository.dart';
+import '../domain/category_catalog.dart';
 import '../domain/clock.dart';
 import '../domain/import/calendar_import.dart';
 import '../domain/import/classify.dart';
@@ -808,7 +809,13 @@ class ImportSession extends ChangeNotifier {
       batchName: batchName.trim().isEmpty ? _defaultBatchName() : batchName,
       sourceName: fileName,
       format: format,
-      candidates: chosen,
+      // Jenis pengingat mengikuti bawaan kategori (Alarm/Notifikasi).
+      candidates: [
+        for (final c in chosen)
+          c.copyWith(
+            spec: c.spec.copyWith(alert: defaultAlertFor(c.spec.category)),
+          ),
+      ],
       fileHash: fileHash.isEmpty ? null : fileHash,
       sourceDetail: sourceDetail,
       updateBatchId: updateTarget?.id,

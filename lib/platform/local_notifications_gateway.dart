@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -161,8 +164,12 @@ class LocalNotificationsGateway implements NotificationGateway {
         : null,
   );
 
+  /// Kanal ke penjadwal alarm native (AlarmScheduler.kt). Hanya ada di
+  /// aplikasi; tugas latar tidak punya kanal ini.
+  static const MethodChannel _device = MethodChannel('com.antech.ritme/device');
+
   @override
-  Future<void> schedule({
+  Future<bool> schedule({
     required int id,
     required String title,
     required String body,
@@ -170,7 +177,25 @@ class LocalNotificationsGateway implements NotificationGateway {
     required DateTime fireAtLocal,
     required bool exact,
     required bool hideOnLockScreen,
+    bool alarm = false,
   }) async {
+    if (alarm) {
+      try {
+        await _device.invokeMethod<void>('scheduleAlarm', {
+          'id': id,
+          'at': epochOf(fireAtLocal),
+          'title': title,
+          'body': body,
+          'payload': payload,
+          'hide': hideOnLockScreen,
+        });
+        return true;
+      } on MissingPluginException {
+        return false;
+      } on PlatformException {
+        return false;
+      }
+    }
     await _plugin.zonedSchedule(
       id: id,
       title: title,
@@ -184,6 +209,7 @@ class LocalNotificationsGateway implements NotificationGateway {
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle,
     );
+    return true;
   }
 
   @override
@@ -202,7 +228,36 @@ class LocalNotificationsGateway implements NotificationGateway {
   );
 
   @override
-  Future<void> cancel(int id) => _plugin.cancel(id: id);
+  Future<void> cancel(int id) async {
+    await _plugin.cancel(id: id);
+    try {
+      await _device.invokeMethod<void>('cancelAlarm', {'id': id});
+    } on MissingPluginException {
+      // Tugas latar: alarm native dibatalkan saat aplikasi dibuka.
+    } on PlatformException {
+      // Tidak fatal.
+    }
+  }
+
+  @override
+  Future<List<AlarmSnooze>> takeAlarmSnoozes() async {
+    final String? raw;
+    try {
+      raw = await _device.invokeMethod<String>('takeAlarmActions');
+    } on MissingPluginException {
+      return const [];
+    }
+    if (raw == null || raw.isEmpty) return const [];
+    final list = jsonDecode(raw) as List;
+    return [
+      for (final a in list.cast<Map<String, Object?>>())
+        if (a['type'] == 'snooze' && a['payload'] is String)
+          AlarmSnooze(
+            a['payload'] as String,
+            DateTime.fromMillisecondsSinceEpoch((a['until'] as num).toInt()),
+          ),
+    ];
+  }
 
   @override
   Future<Set<int>> activeIds() async {

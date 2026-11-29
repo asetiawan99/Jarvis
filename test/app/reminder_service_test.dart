@@ -200,4 +200,60 @@ void main() {
     expect(gateway.pending, isEmpty);
     expect(await store.loadScheduled(), isEmpty);
   });
+
+  group('alarm layar penuh', () {
+    Future<Occurrence> addAlarm(String title, DateTime start) =>
+        repo.createEvent(
+          EventSpec(title: title, start: start, alert: AlertType.alarm),
+        );
+
+    test('kegiatan berjenis Alarm dipasang sebagai alarm', () async {
+      final a = await addAlarm('Rakor', DateTime(2026, 11, 27, 9));
+      final n = await add('Olahraga', DateTime(2026, 11, 27, 10));
+      await service.reconcile();
+      expect(gateway.forPayload(a.id)!.alarm, isTrue);
+      expect(gateway.forPayload(n.id)!.alarm, isFalse);
+    });
+
+    test('ganti Notifikasi → Alarm memasang ulang', () async {
+      final o = await add('Rakor', DateTime(2026, 11, 27, 9));
+      await service.reconcile();
+      expect(gateway.forPayload(o.id)!.alarm, isFalse);
+      final ev = (await repo.event(o.eventId))!;
+      await repo.updateEvent(
+        o.id,
+        ev.spec.copyWith(alert: AlertType.alarm),
+        EditScope.wholeSeries,
+      );
+      await service.reconcile();
+      expect(gateway.forPayload(o.id)!.alarm, isTrue);
+    });
+
+    test(
+      'tugas latar tanpa kanal alarm: tidak dicatat, dipasang nanti',
+      () async {
+        final o = await addAlarm('Rakor', DateTime(2026, 11, 27, 9));
+        gateway.alarmsAvailable = false;
+        await service.reconcile();
+        expect(gateway.forPayload(o.id), isNull);
+        expect(await store.loadScheduled(), isEmpty);
+        gateway.alarmsAvailable = true;
+        await service.reconcile();
+        expect(gateway.forPayload(o.id)!.alarm, isTrue);
+      },
+    );
+
+    test('tunda dari layar alarm dicatat ke agenda', () async {
+      final o = await addAlarm('Rakor', DateTime(2026, 11, 27, 9));
+      await service.reconcile();
+      gateway.alarmSnoozes.add(
+        AlarmSnooze(o.id, DateTime(2026, 11, 27, 9, 10)),
+      );
+      await service.reconcile();
+      final got = (await repo.occurrence(o.id))!;
+      expect(got.snoozedUntil, DateTime(2026, 11, 27, 9, 10));
+      expect(got.start, DateTime(2026, 11, 27, 9), reason: 'jadwal tetap');
+      expect(gateway.forPayload(o.id)!.at, DateTime(2026, 11, 27, 9, 10));
+    });
+  });
 }

@@ -35,4 +35,13 @@ class PlatformReminderControls implements ReminderControls {
 
   @override
   Future<void> openNotificationSettings() => _device.openNotificationSettings();
+
+  @override
+  Future<bool> fullScreenAllowed() => _device.canUseFullScreenIntent();
+
+  @override
+  Future<void> requestFullScreen() => _device.openFullScreenIntentSettings();
+
+  @override
+  Future<void> testAlarm() => _device.testAlarm();
 }

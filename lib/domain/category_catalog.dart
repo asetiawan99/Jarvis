@@ -190,6 +190,10 @@ class CategoryCatalog extends ChangeNotifier {
   }
 }
 
+/// Jenis pengingat bawaan kategori untuk kegiatan baru dari chat/impor.
+AlertType defaultAlertFor(Category c) =>
+    CategoryCatalog.current.infoOf(c).alert;
+
 /// Kategori bawaan: tiga kategori awal ditambah enam kategori dari
 /// pemilik produk (keputusan 30 Nov 2026). ID tetap; nama dan lainnya
 /// boleh diubah pengguna.

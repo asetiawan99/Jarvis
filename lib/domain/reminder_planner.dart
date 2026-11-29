@@ -53,6 +53,7 @@ abstract final class ReminderPlanner {
           fireAtLocal: at,
           title: o.title,
           body: describeReminderBody(o),
+          alarm: o.details.alert == AlertType.alarm,
         ),
       );
     }
@@ -131,7 +132,7 @@ String describeReminderBody(Occurrence o) {
   String hm(DateTime t) =>
       '${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}';
   final time = o.allDay
-      ? 'Seharian'
+      ? 'Tanpa jam'
       : o.end == null
       ? hm(o.start)
       : '${hm(o.start)}–${hm(o.end!)}';
@@ -147,6 +148,7 @@ class DesiredReminder {
     required this.fireAtLocal,
     required this.title,
     required this.body,
+    this.alarm = false,
   });
 
   final String occurrenceId;
@@ -154,6 +156,9 @@ class DesiredReminder {
   final DateTime fireAtLocal;
   final String title;
   final String body;
+
+  /// Dibunyikan sebagai alarm layar penuh, bukan notifikasi biasa.
+  final bool alarm;
 }
 
 /// Baris tabel `triggers`: apa yang sudah didaftarkan ke Android.

@@ -38,7 +38,6 @@ void main() {
 
     expect(find.text('Ditolak'), findsOneWidget);
     expect(find.text('Tidak aktif'), findsOneWidget);
-    expect(find.text('Dioptimalkan'), findsOneWidget);
 
     await tester.tap(find.text('Izinkan notifikasi'));
     await tester.pumpAndSettle();
@@ -53,6 +52,7 @@ void main() {
     expect(find.text('Aktif'), findsOneWidget);
 
     await scrollTo(tester, find.text('Kecualikan dari optimasi'));
+    expect(find.text('Dioptimalkan'), findsOneWidget);
     await tester.tap(find.text('Kecualikan dari optimasi'));
     await tester.pumpAndSettle();
     expect(find.text('Dikecualikan'), findsOneWidget);
@@ -74,6 +74,24 @@ void main() {
       'Uji suara pengingat',
     );
     expect(find.textContaining('Notifikasi uji dikirim'), findsOneWidget);
+  });
+
+  testWidgets('Kesiapan: izin layar alarm penuh dan uji alarm', (tester) async {
+    final (services, _, controls) = await createReminderServices();
+    await pumpApp(tester, services: services);
+    await openReadinessFromSettings(tester);
+    await scrollTo(tester, find.text('Izinkan layar penuh'));
+    expect(find.text('Belum diizinkan'), findsOneWidget);
+    await tester.tap(find.text('Izinkan layar penuh'));
+    await tester.pumpAndSettle();
+    expect(controls.fullScreen, isTrue);
+
+    final test = find.byKey(const Key('ready-test-alarm'));
+    await scrollTo(tester, test);
+    await tester.tap(test);
+    await tester.pumpAndSettle();
+    expect(controls.testAlarms, 1);
+    expect(find.textContaining('Alarm uji berbunyi'), findsOneWidget);
   });
 
   testWidgets('Pengaturan menampilkan status kesiapan yang faktual', (

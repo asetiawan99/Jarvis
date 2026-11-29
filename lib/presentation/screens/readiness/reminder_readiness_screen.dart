@@ -22,6 +22,7 @@ class ReminderReadinessScreen extends StatefulWidget {
 class _ReminderReadinessScreenState extends State<ReminderReadinessScreen>
     with WidgetsBindingObserver {
   bool? _battery;
+  bool? _fullScreen;
   bool _checking = false;
 
   @override
@@ -48,10 +49,12 @@ class _ReminderReadinessScreenState extends State<ReminderReadinessScreen>
     final services = AppScope.of(context);
     setState(() => _checking = true);
     final battery = await services.controls?.batteryUnrestricted();
+    final fullScreen = await services.controls?.fullScreenAllowed();
     await services.reminders?.reconcile();
     if (!mounted) return;
     setState(() {
       _battery = battery;
+      _fullScreen = fullScreen;
       _checking = false;
     });
   }
@@ -133,6 +136,32 @@ class _ReminderReadinessScreenState extends State<ReminderReadinessScreen>
                       },
               ),
               _CheckCard(
+                key: const Key('ready-fullscreen'),
+                icon: Icons.alarm_on_outlined,
+                title: 'Layar alarm penuh',
+                state: _fullScreen == null
+                    ? _State.unknown
+                    : _fullScreen!
+                    ? _State.ok
+                    : _State.warning,
+                okLabel: 'Diizinkan',
+                badLabel: 'Belum diizinkan',
+                body: _fullScreen ?? false
+                    ? 'Kegiatan berjenis Alarm tampil di layar penuh, juga '
+                          'saat HP terkunci, dan berbunyi sampai dimatikan '
+                          '(paling lama 10 menit).'
+                    : 'Izinkan "Notifikasi layar penuh" agar alarm tampil di '
+                          'atas layar kunci. Tanpa izin ini alarm tetap '
+                          'berbunyi, tetapi hanya sebagai notifikasi.',
+                actionLabel: 'Izinkan layar penuh',
+                onAction: controls == null
+                    ? null
+                    : () async {
+                        await controls.requestFullScreen();
+                        await _refresh();
+                      },
+              ),
+              _CheckCard(
                 key: const Key('ready-battery'),
                 icon: Icons.battery_alert_outlined,
                 title: 'Optimasi baterai',
@@ -176,11 +205,12 @@ class _ReminderReadinessScreenState extends State<ReminderReadinessScreen>
                 icon: Icons.volume_up_outlined,
                 title: 'Suara pengingat',
                 body:
-                    'Pengingat berbunyi dengan nada dan volume alarm HP, jadi '
-                    'tetap terdengar walau volume notifikasi kecil. Saat HP '
-                    'dalam mode getar atau senyap, Android hanya menggetarkan '
-                    'pengingat. Bila volume alarm nol, pengingat tidak '
-                    'berbunyi. Mode Jangan Ganggu bisa membisukan pengingat.',
+                    'Notifikasi: nada dan volume alarm HP; saat HP getar atau '
+                    'senyap, Android hanya menggetarkannya. Alarm (pilih di '
+                    'kegiatan atau kategori): nada alarm diputar sendiri, '
+                    'juga saat HP senyap, sampai Anda menekan Matikan atau '
+                    'Tunda. Bila volume alarm nol, tidak berbunyi. Jangan '
+                    'Ganggu yang mengizinkan alarm ikut membunyikan alarm.',
               ),
               const SizedBox(height: AppSpacing.sm),
               FilledButton.tonalIcon(
@@ -202,6 +232,26 @@ class _ReminderReadinessScreenState extends State<ReminderReadinessScreen>
                       },
                 icon: const Icon(Icons.notifications_active_outlined),
                 label: const Text('Uji suara pengingat'),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              FilledButton.tonalIcon(
+                key: const Key('ready-test-alarm'),
+                onPressed: controls == null
+                    ? null
+                    : () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        await controls.testAlarm();
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Alarm uji berbunyi 5 detik lagi. Coba kunci '
+                              'layar atau senyapkan HP.',
+                            ),
+                          ),
+                        );
+                      },
+                icon: const Icon(Icons.alarm),
+                label: const Text('Uji alarm (5 detik)'),
               ),
               const SizedBox(height: AppSpacing.sm),
               OutlinedButton.icon(

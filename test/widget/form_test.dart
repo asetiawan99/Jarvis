@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jarvis/domain/models.dart';
 
 import '../helpers.dart';
 
@@ -96,5 +97,54 @@ void main() {
     await tester.tap(find.text('Ubah waktu'));
     await tester.pumpAndSettle();
     expect(find.text('Tambah kegiatan'), findsOneWidget);
+  });
+
+  testWidgets('jenis pengingat mengikuti kategori sampai dipilih sendiri', (
+    tester,
+  ) async {
+    final s = await pumpApp(tester);
+    await openForm(tester);
+    await tester.enterText(
+      find.byKey(const Key('form-title')),
+      'Rakor bulanan',
+    );
+    final rakor = find.byKey(const Key('form-cat-rapat_koordinasi'));
+    await tester.ensureVisible(rakor);
+    await tester.pumpAndSettle();
+    await tester.tap(rakor);
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.byKey(const Key('form-alert')));
+    SegmentedButton<AlertType> seg() =>
+        tester.widget(find.byKey(const Key('form-alert')));
+    expect(seg().selected, {AlertType.alarm});
+
+    // Pilih Notifikasi sendiri; ganti kategori tidak menimpanya.
+    await tester.tap(find.text('Notifikasi').last);
+    await tester.pumpAndSettle();
+    expect(seg().selected, {AlertType.notification});
+    final bank = find.byKey(const Key('form-cat-bank'));
+    await tester.ensureVisible(bank);
+    await tester.pumpAndSettle();
+    await tester.tap(bank);
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.byKey(const Key('form-alert')));
+    expect(seg().selected, {AlertType.notification});
+
+    await tester.tap(find.text('Alarm').last);
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.byKey(const Key('form-save')));
+    await tester.tap(find.byKey(const Key('form-save')));
+    await tester.pumpAndSettle();
+    if (find.byKey(const Key('confirm-ok')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const Key('confirm-ok')));
+      await tester.pumpAndSettle();
+    }
+    final all = await s.repository.occurrencesBetween(
+      DateTime(2026),
+      DateTime(2027),
+    );
+    final created = all.singleWhere((o) => o.title == 'Rakor bulanan');
+    expect(created.category, Category.bank);
+    expect(created.details.alert, AlertType.alarm);
   });
 }

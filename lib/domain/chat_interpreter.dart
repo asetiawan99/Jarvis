@@ -101,11 +101,13 @@ class Interpretation {
 
   EventSpec toSpec({required String zoneLabel}) {
     final d = date!;
+    final cat = category ?? Category.pribadi;
     return EventSpec(
       title: title!.trim(),
-      category: category ?? Category.pribadi,
+      category: cat,
       start: DateTime(d.year, d.month, d.day, resolvedHour!, minute),
       zoneLabel: zoneLabel,
+      alert: defaultAlertFor(cat),
     );
   }
 }
