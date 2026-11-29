@@ -2,14 +2,15 @@
 
 Aplikasi Android pribadi (Flutter, offline) untuk mengelola kegiatan pribadi, kuliah, dan pekerjaan lewat agenda dan chat.
 
-> **Status: Tahap B (fondasi offline).** Agenda tersimpan permanen di SQLite, pengingat berbunyi lewat notifikasi Android (termasuk setelah HP dinyalakan ulang), Selesai/Tunda bekerja dari aplikasi maupun notifikasi, dan cadangan terenkripsi tersedia. Impor file sungguhan (Tahap C) dan model AI lokal (Tahap D) **belum** ada. Lihat [Daftar simulasi](#daftar-simulasi-dan-yang-belum-terintegrasi).
+> **Status: Tahap C-2 (impor PDF dan foto/OCR).** Agenda tersimpan permanen di SQLite, pengingat berbunyi lewat notifikasi Android, cadangan terenkripsi tersedia, dan jadwal bisa diimpor dari XLSX (tabel atau roster shift), CSV, ICS, PDF teks, PDF scan, foto JPG/PNG (OCR Tesseract di HP), serta kalender bulanan (kalender pendidikan) dengan pratinjau, duplikat, pembaruan, dan pembatalan kelompok. Model AI lokal (Tahap D) **belum** ada. APK untuk uji HP dibuat setelah Tahap D. Lihat [Daftar simulasi](#daftar-simulasi-dan-yang-belum-terintegrasi).
 
 - PRD: [docs/PRD_Pengingat_Pribadi_Android_v1.0.md](docs/PRD_Pengingat_Pribadi_Android_v1.0.md)
 - Rencana Tahap A: [docs/RENCANA_TAHAP_A.md](docs/RENCANA_TAHAP_A.md)
 - Rencana Tahap B (paket, SDK, format cadangan): [docs/RENCANA_TAHAP_B.md](docs/RENCANA_TAHAP_B.md)
+- Rencana Tahap C (impor): [docs/RENCANA_TAHAP_C.md](docs/RENCANA_TAHAP_C.md)
 - Mockup UI v1.1: [docs/mockup/ui-v1.1.png](docs/mockup/ui-v1.1.png)
 - Screenshot ukuran Galaxy A26: [docs/screenshots/](docs/screenshots/)
-- Ceklis uji manual di HP: [Tahap A](docs/CEKLIS_UJI_TAHAP_A.md), [Tahap B](docs/CEKLIS_UJI_TAHAP_B.md)
+- Ceklis uji manual di HP: [Tahap A](docs/CEKLIS_UJI_TAHAP_A.md), [Tahap B](docs/CEKLIS_UJI_TAHAP_B.md), [Tahap C-1](docs/CEKLIS_UJI_TAHAP_C1.md), [Tahap C-2](docs/CEKLIS_UJI_TAHAP_C2.md)
 
 | Identitas | Nilai |
 |---|---|
@@ -17,7 +18,7 @@ Aplikasi Android pribadi (Flutter, offline) untuk mengelola kegiatan pribadi, ku
 | Nama tampil | Pengingat Pribadi |
 | Flutter / Dart | **3.47.4** stable / 3.13.3 (dikunci di `pubspec.yaml`) |
 | Min / target / compile SDK | 26 / 36 / 37 (compile 37 diwajibkan plugin notifikasi) |
-| Versi aplikasi | 0.2.0 (Tahap B) |
+| Versi aplikasi | 0.4.0 (Tahap C-2) |
 
 ## Menjalankan
 
@@ -117,7 +118,7 @@ Contoh untuk dicoba di chat: `Besok jam 8 ingatkan inspeksi SP 21`. Asisten akan
 | Riwayat chat | **Nyata** (tersimpan lokal, bisa dihapus tanpa menghapus agenda). |
 | Chat | Pengenal pola sederhana, **bukan** model AI (Tahap D). |
 | Model lokal | Belum ada (Tahap D). |
-| Impor | Tidak membuka file; memakai roster contoh `jadwal_shift_contoh.xlsx` (Tahap C). Hasil impor tersimpan sungguhan dan bisa dibatalkan per kelompok. |
+| Impor | **Nyata untuk XLSX, CSV, ICS** lewat pemilih file Android: tabel atau roster mendatar (nama target wajib, arti kode shift dari pengguna, preset), encoding/pemisah CSV, ICS dengan zona/RRULE/EXDATE/RECURRENCE-ID. Pratinjau dengan duplikat, berubah, bermasalah; file identik dikenali; pembaruan kelompok dengan diff. Formula dan makro tidak dijalankan. **PDF teks** disusun ulang jadi tabel per halaman; **PDF scan dan foto** dibaca OCR Tesseract di HP (data bahasa `ind`+`eng` dibawa di aplikasi), foto bisa diputar dan dipotong, hasil OCR wajib ditinjau (tidak tercentang otomatis), sumber bisa dilihat berdampingan. **Kalender bulanan** (mis. kalender pendidikan PDF) dikenali otomatis: isi kotak tanggal jadi kegiatan, tulisan melebar = beberapa hari, kotak merah ditandai, daftar di samping tidak dicentang otomatis. Template jadwal siap-impor: [docs/template/](docs/template/). File contoh `jadwal_shift_contoh.xlsx` tetap tersedia. |
 | Layar kunci | Isi disembunyikan dengan visibilitas privat Android: tampil teks sistem ("konten disembunyikan"), bukan "Ada pengingat kegiatan". |
 | Widget layar utama | Belum ada (tahap kecil setelah Tahap B). |
 | Backup cloud Android | Dinonaktifkan di manifest (`allowBackup=false`, aturan ekstraksi data). Tidak ada izin internet. |
@@ -128,6 +129,7 @@ Contoh untuk dicoba di chat: `Besok jam 8 ingatkan inspeksi SP 21`. Asisten akan
 - Repository: test kontrak yang sama untuk versi memori dan SQLite (selesai idempoten, tunda, hapus/ubah rangkaian, impor atomik, batal kelompok), ditambah data tetap setelah database dibuka ulang, horizon bergulir, migrasi, dan penolakan database versi lebih baru.
 - Pengingat: perencana (jendela, batas, seharian, tunda, ID stabil) dan penyelarasan dengan notifikasi palsu (tanpa alarm ganda, selesai membatalkan, tunda memindah, izin ditolak, alarm tidak presisi, perubahan zona, ringkasan terlewat).
 - Cadangan: pulih penuh, kata sandi salah, file rusak, versi lebih baru, waktu PBKDF2 600.000 iterasi.
+- Impor: pemeriksaan file, pembaca XLSX (formula tidak dijalankan), CSV (BOM, Latin-1, pemisah), tanggal/jam Indonesia dan ambigu, roster, tabel, ICS (zona, RRULE, EXDATE, RECURRENCE-ID, COUNT), duplikat/pembaruan, migrasi DB v1→v2, sesi impor menyeluruh dengan SQLite, dan beban 2.000 kandidat. File contoh dibuat ulang dengan `python tool/make_import_fixtures.py`.
 - Widget test: navigasi dan dock, back Android, geser/tempel/simpan tombol chat dan tindakan TalkBack, alur draf chat (tidak ada data sebelum Simpan), form (validasi, keluar dari form yang diubah, waktu lewat, bentrok), impor, menu simulasi, teks 200% di semua layar, pedoman area sentuh 48 dp.
 - Emulator Android 16: notifikasi terjadwal dan tombolnya dicoba (lihat laporan PR). **Belum diuji di HP**; uji di Samsung Galaxy A26 dilakukan pemilik produk dengan ceklis Tahap B.
 

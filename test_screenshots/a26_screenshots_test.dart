@@ -110,14 +110,25 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('import-sample-file')));
     await tester.pumpAndSettle();
+    await scrollTo(tester, find.byKey(const Key('import-name')));
     await tester.tap(find.byKey(const Key('import-name')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Andi').last);
     await tester.pumpAndSettle();
-    await scrollTo(tester, find.text('12 baru'));
+    await scrollTo(tester, find.byKey(const Key('import-preset-use')));
+    await tester.tap(find.byKey(const Key('import-preset-use')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('preset-contoh')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await scrollTo(tester, find.byKey(const Key('import-code-X')), delta: -300);
+    await shot(tester, '08a-impor-pemetaan');
+
+    await scrollTo(tester, find.byKey(const Key('import-next')));
+    await tester.tap(find.byKey(const Key('import-next')));
+    await tester.pumpAndSettle();
     await shot(tester, '08-impor-periksa');
 
-    await scrollTo(tester, find.byKey(const Key('import-commit')));
     await tester.tap(find.byKey(const Key('import-commit')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('confirm-ok')));

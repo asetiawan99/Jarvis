@@ -55,6 +55,11 @@ abstract final class IdFormat {
   static String shortDate(DateTime d) =>
       '${d.day} ${monthNames[d.month - 1].substring(0, 3)}';
 
+  /// "28 Nov–22 Des" (tahun sama) atau "28 Nov 2026–22 Des 2027".
+  static String shortRange(DateTime a, DateTime b) => a.year == b.year
+      ? '${shortDate(a)}–${shortDate(b)}'
+      : '${shortDate(a)} ${a.year}–${shortDate(b)} ${b.year}';
+
   /// "Hari ini", "Besok", "Kemarin", atau tanggal lengkap.
   static String relativeDay(DateTime d, DateTime now) {
     final diff = dateOnly(d).difference(dateOnly(now)).inDays;

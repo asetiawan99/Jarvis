@@ -1,9 +1,10 @@
 import '../domain/clock.dart';
+import '../domain/import/sheet.dart';
 import '../domain/import_models.dart';
-import '../domain/roster.dart';
 
-/// File roster CONTOH untuk mensimulasikan alur impor Tahap A.
-/// Tidak ada file yang benar-benar dibaca; parser nyata dibangun di Tahap C.
+/// File roster CONTOH di dalam aplikasi untuk mencoba alur impor tanpa
+/// file sungguhan. Isinya disusun sebagai tabel dan melewati pembaca roster
+/// yang sama dengan file XLSX (Tahap C).
 class SampleRosterFile {
   SampleRosterFile(this._clock);
 
@@ -96,22 +97,36 @@ class SampleRosterFile {
     return DateTime(now.year, now.month, now.day + 1);
   }
 
-  /// Sel roster mendatar untuk nama tertentu (tanggal di header kolom).
-  List<RosterCell> cellsFor(String name, String sheet) {
-    if (sheet != sheets.first) return const [];
-    final codes = _patterns[name] ?? const [];
-    final row = names.indexOf(name) + 3;
-    final start = firstDate;
-    return [
-      for (var i = 0; i < codes.length; i++)
-        RosterCell(
-          date: DateTime(start.year, start.month, start.day + i),
-          code: codes[i],
-          location: '${sheets.first}!${String.fromCharCode(67 + i)}$row',
-        ),
-    ];
-  }
-
   DateTime get lastDate =>
       dateOnly(DateTime(firstDate.year, firstDate.month, firstDate.day + 13));
+
+  /// Isi file contoh sebagai tabel: baris 2 = tanggal, kolom A = nama.
+  List<SourceSheet> toSheets() {
+    final start = firstDate;
+    final header = <CellValue>[
+      const TextCell('Nama'),
+      for (var i = 0; i < 14; i++)
+        DateCell(DateTime(start.year, start.month, start.day + i)),
+    ];
+    return [
+      SourceSheet(
+        name: sheets.first,
+        rows: [
+          [const TextCell('JADWAL SHIFT (CONTOH)')],
+          header,
+          for (final name in names)
+            [
+              TextCell(name),
+              for (final code in _patterns[name]!) TextCell(code),
+            ],
+        ],
+      ),
+      SourceSheet(
+        name: sheets[1],
+        rows: const [
+          [TextCell('S = pagi 07-15, M = malam 23-07, OS = kantor 08-17')],
+        ],
+      ),
+    ];
+  }
 }

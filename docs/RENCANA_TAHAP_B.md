@@ -1,6 +1,6 @@
 # Rencana Tahap B — Fondasi offline
 
-Status: **B0–B12 dikerjakan (28 November 2026); menunggu uji pengguna di Galaxy A26** memakai [CEKLIS_UJI_TAHAP_B.md](CEKLIS_UJI_TAHAP_B.md).
+Status: **B0–B12 selesai dan di-merge ke main (28 November 2026);** uji Galaxy A26 memakai [CEKLIS_UJI_TAHAP_B.md](CEKLIS_UJI_TAHAP_B.md).
 
 Lingkup (PRD §3): database, tambah/ubah/hapus permanen, perulangan, alarm/notifikasi, selesai/tunda, privasi, cadangan. Fungsi inti harus lulus mode pesawat dan pengujian perangkat.
 

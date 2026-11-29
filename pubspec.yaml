@@ -2,7 +2,7 @@ name: jarvis
 description: "Pengingat Pribadi - agenda dan pengingat offline (Android, Flutter)."
 publish_to: 'none'
 
-version: 0.2.0+2
+version: 0.4.0+4
 
 # Dikunci ke Flutter 3.47.4 stable / Dart 3.13.3 (lihat README dan CLAUDE.md).
 environment:
@@ -10,28 +10,45 @@ environment:
   flutter: 3.47.4
 
 dependencies:
-  cryptography: 2.9.0
-  file_picker: 13.4.1
   flutter:
     sdk: flutter
   # Bagian SDK Flutter: teks bahasa Indonesia untuk pemilih tanggal/jam.
-  flutter_local_notifications: 23.0.4
   flutter_localizations:
     sdk: flutter
-  # Paket resmi tim Flutter (BSD-3). Dipakai Tahap A untuk menyimpan posisi
-  # tombol chat dan petunjuk pertama kali. Data agenda belum disimpan.
-  flutter_timezone: 5.1.1
-  path: 1.9.1
+
+  # Penyimpanan dan pengingat (Tahap B). Lisensi di docs/RENCANA_TAHAP_B.md.
+  cryptography: ^2.9.0
+  file_picker: ^13.4.1
+  flutter_local_notifications: ^23.0.4
+  flutter_timezone: ^5.1.1
+  path: ^1.9.1
   shared_preferences: ^2.5.6
-  sqflite: 2.4.6
-  timezone: 0.11.2
-  workmanager: 0.10.10
+  sqflite: ^2.4.6
+  timezone: ^0.11.2
+  workmanager: ^0.10.10
+
+  # Impor (Tahap C). Lisensi di docs/RENCANA_TAHAP_C.md.
+  archive: ^4.5.0
+  csv: ^8.0.0
+  image: ^4.13.1
+  path_provider: ^2.1.6
+  # Dikunci ke 2.4.5: pdfrx 3.x memakai build hook yang mengompilasi C di
+  # host (flutter test butuh Visual Studio). 2.4.x hanya mengunduh PDFium jadi.
+  pdfrx: 2.4.5
+  rrule: ^0.2.18
+  tesseract_ocr: ^0.6.0
+  xml: ^7.0.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  sqflite_common_ffi: 2.4.7
+  sqflite_common_ffi: ^2.4.7
 
 flutter:
   uses-material-design: true
+  assets:
+    # Data bahasa OCR Tesseract (tessdata_fast, Apache-2.0; lihat
+    # assets/tessdata/LICENSE). Disalin ke penyimpanan internal saat OCR.
+    - assets/tessdata/ind.traineddata
+    - assets/tessdata/eng.traineddata

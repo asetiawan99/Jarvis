@@ -3,3 +3,8 @@
 *.jpg binary
 *.jar binary
 *.bat text eol=crlf
+
+# File contoh impor dipakai byte per byte oleh test (CRLF, BOM, Latin-1).
+test/fixtures/** -text
+docs/template/** -text
+*.traineddata binary

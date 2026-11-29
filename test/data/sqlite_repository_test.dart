@@ -145,6 +145,56 @@ void main() {
     expect(rows.single['title'], 'A');
   });
 
+  test(
+    'migrasi v1 → v2: data Tahap B utuh, tabel impor baru tersedia',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('jarvis_v1');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/agenda.db';
+      // Database versi 1 persis seperti dibuat aplikasi Tahap B.
+      final v1 = await databaseFactoryFfi.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, _) async {
+            for (final sql in AgendaDatabase.createStatementsV1) {
+              await db.execute(sql);
+            }
+          },
+        ),
+      );
+      await v1.insert('import_batches', {
+        'id': 'b1',
+        'name': 'Lama',
+        'source_name': 'lama.xlsx',
+        'format': 'xlsx',
+        'imported_at': '2026-11-01T08:00:00',
+        'range_start': '2026-11-01T00:00:00',
+        'range_end': '2026-11-02T00:00:00',
+        'count': 1,
+        'status': 'aktif',
+      });
+      final repoV1 = SqliteAgendaRepository(v1, FixedClock(now));
+      await repoV1.createEvent(EventSpec(title: 'Dari Tahap B', start: now));
+      await v1.close();
+
+      final db = await databaseFactoryFfi.openDatabase(
+        path,
+        options: AgendaDatabase.options(),
+      );
+      addTearDown(db.close);
+      expect(await db.getVersion(), 2);
+      final repo = SqliteAgendaRepository(db, FixedClock(now));
+      final all = await repo.occurrencesBetween(DateTime(2026), DateTime(2027));
+      expect(all.single.title, 'Dari Tahap B');
+      final old = (await repo.importBatch('b1'))!;
+      expect(old.name, 'Lama');
+      expect(old.fileHash, isNull);
+      expect(await repo.importRecords('b1'), isEmpty);
+      expect(await db.query('import_presets'), isEmpty);
+    },
+  );
+
   test('database dari versi aplikasi lebih baru ditolak', () async {
     final dir = await Directory.systemTemp.createTemp('jarvis_down');
     addTearDown(() => dir.delete(recursive: true));

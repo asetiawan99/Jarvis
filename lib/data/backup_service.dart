@@ -46,12 +46,21 @@ class BackupService implements BackupPort {
   static const int defaultIterations = 600000;
   static const int minPasswordLength = 8;
 
-  /// Tabel data yang dicadangkan, dalam urutan pemulihan (induk dulu).
+  /// Tabel data yang wajib ada di cadangan, dalam urutan pemulihan.
   static const List<String> tables = [
     'events',
     'occurrences',
     'import_batches',
   ];
+
+  /// Tabel tambahan skema v2 (Tahap C). Cadangan lama tanpa tabel ini
+  /// tetap bisa dipulihkan (dianggap kosong).
+  static const List<String> optionalTables = [
+    'import_records',
+    'import_presets',
+  ];
+
+  static const List<String> _allTables = [...tables, ...optionalTables];
 
   final Database db;
   final Clock clock;
@@ -90,7 +99,7 @@ class BackupService implements BackupPort {
 
   Future<Map<String, Object?>> _snapshot() async {
     final data = <String, Object?>{};
-    for (final t in tables) {
+    for (final t in _allTables) {
       data[t] = await db.query(t);
     }
     return {
@@ -206,6 +215,9 @@ class BackupService implements BackupPort {
     final tablesJson = payload['tables'];
     if (tablesJson is! Map ||
         !tables.every((t) => tablesJson[t] is List) ||
+        !optionalTables.every(
+          (t) => tablesJson[t] == null || tablesJson[t] is List,
+        ) ||
         await _checksum(tablesJson) != payload['checksum']) {
       throw broken;
     }
@@ -239,12 +251,14 @@ class BackupService implements BackupPort {
     final tablesJson = (preview.payload['tables']! as Map)
         .cast<String, Object?>();
     await db.transaction((txn) async {
-      for (final t in tables.reversed) {
+      for (final t in _allTables.reversed) {
         await txn.delete(t);
       }
-      for (final t in tables) {
+      for (final t in _allTables) {
+        final rows = tablesJson[t] as List?;
+        if (rows == null) continue;
         final batch = txn.batch();
-        for (final row in tablesJson[t]! as List) {
+        for (final row in rows) {
           batch.insert(t, (row as Map).cast<String, Object?>());
         }
         await batch.commit(noResult: true);

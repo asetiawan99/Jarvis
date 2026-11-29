@@ -97,27 +97,44 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('import-sample-file')));
     await tester.pumpAndSettle();
-    expect(find.text('Periksa impor'), findsOneWidget);
-    await scrollTo(tester, find.text('Pilih nama target dulu'));
-    expect(find.text('Pilih nama target dulu'), findsOneWidget);
-    final commit = tester.widget<FilledButton>(
-      find.byKey(const Key('import-commit')),
+    expect(find.text('Periksa file'), findsOneWidget);
+    // Roster dikenali otomatis; nama target wajib dipilih dulu.
+    await scrollTo(tester, find.byKey(const Key('import-next')));
+    expect(find.textContaining('Pilih nama target'), findsWidgets);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('import-next')))
+          .onPressed,
+      isNull,
     );
-    expect(commit.onPressed, isNull, reason: 'nama target wajib dipilih');
 
     await scrollTo(tester, find.byKey(const Key('import-name')), delta: -300);
     await tester.tap(find.byKey(const Key('import-name')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Andi').last);
     await tester.pumpAndSettle();
-    await scrollTo(tester, find.text('12 baru'));
-    expect(find.text('12 baru'), findsOneWidget);
-    expect(find.text('1 mungkin duplikat'), findsOneWidget);
-    expect(find.text('1 bermasalah'), findsOneWidget);
+
+    // Pakai preset contoh untuk arti kode S/M/OS/OFF/CUTI.
+    await scrollTo(tester, find.byKey(const Key('import-preset-use')));
+    await tester.tap(find.byKey(const Key('import-preset-use')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('preset-contoh')));
+    await tester.pumpAndSettle();
+    // Tunggu snackbar "Preset dipakai" hilang agar tidak menutupi tombol.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Belum dipetakan'), findsOneWidget, reason: 'kode X');
+
+    await scrollTo(tester, find.byKey(const Key('import-next')));
+    await tester.tap(find.byKey(const Key('import-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pratinjau impor'), findsOneWidget);
+    expect(find.text('Baru 12'), findsOneWidget);
+    expect(find.text('Mungkin duplikat 1'), findsOneWidget);
+    expect(find.text('Bermasalah 1'), findsOneWidget);
 
     // Batal sebelum commit: tidak ada kegiatan dibuat.
     final before = (await s.repository.importBatches()).length;
-    await scrollTo(tester, find.byKey(const Key('import-cancel')));
     await tester.tap(find.byKey(const Key('import-cancel')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lanjut memeriksa'));

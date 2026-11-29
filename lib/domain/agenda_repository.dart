@@ -52,8 +52,15 @@ abstract interface class AgendaRepository implements Listenable {
 
   Future<List<Occurrence>> batchOccurrences(String batchId);
 
-  /// Menyimpan kandidat terpilih sebagai satu kelompok (atomik).
+  /// Menyimpan kandidat terpilih sebagai satu kelompok (atomik), atau
+  /// memperbarui kelompok [ImportPlan.updateBatchId] (PRD §14).
   Future<ImportBatch> commitImport(ImportPlan plan);
+
+  /// Kelompok aktif yang dibuat dari file dengan hash sama (impor identik).
+  Future<ImportBatch?> batchByHash(String fileHash);
+
+  /// Catatan sumber kegiatan sebuah kelompok, untuk pembaruan dan diff.
+  Future<List<ImportRecord>> importRecords(String batchId);
 
   /// Membatalkan item aktif milik kelompok; riwayat selesai dipertahankan.
   Future<int> cancelImportBatch(String batchId);

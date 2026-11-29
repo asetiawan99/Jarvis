@@ -15,6 +15,7 @@ class ImportResultScreen extends StatelessWidget {
     required this.saved,
     required this.skipped,
     required this.failed,
+    this.removed = 0,
     super.key,
   });
 
@@ -22,6 +23,9 @@ class ImportResultScreen extends StatelessWidget {
   final int saved;
   final int skipped;
   final int failed;
+
+  /// Pembaruan kelompok: kegiatan lama yang dibatalkan.
+  final int removed;
 
   void _finish(BuildContext context) =>
       Navigator.of(context).popUntil((r) => r.isFirst);
@@ -83,18 +87,23 @@ class ImportResultScreen extends StatelessWidget {
                       label: 'Bermasalah (tidak diimpor)',
                       value: '$failed',
                     ),
+                    if (removed > 0)
+                      DetailRow(
+                        icon: Icons.block,
+                        label: 'Dibatalkan (hilang dari file)',
+                        value: '$removed',
+                      ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
                 const NoticeBanner(
-                  icon: Icons.science_outlined,
-                  background: AppColors.warningSoft,
-                  foreground: AppColors.warning,
+                  icon: Icons.notifications_active_outlined,
+                  background: AppColors.lavender,
+                  foreground: AppColors.primaryDeep,
                   message:
-                      'Kegiatan ini tersimpan di agenda dan pengingatnya '
-                      'dijadwalkan. Isi roster masih contoh (pembacaan file '
-                      'sungguhan di Tahap C); batalkan kelompok bila tidak '
-                      'diperlukan.',
+                      'Kegiatan tersimpan di agenda dan pengingatnya '
+                      'dijadwalkan. Seluruh kelompok bisa dibatalkan bersama '
+                      'tanpa menyentuh pengingat pribadi lain.',
                 ),
                 const SizedBox(height: AppSpacing.xxl),
                 FilledButton(
