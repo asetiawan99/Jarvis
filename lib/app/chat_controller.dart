@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/agenda_repository.dart';
 import '../domain/ai/local_ai_ports.dart';
+import '../domain/ai/assistant_gate.dart';
 import '../domain/ai/model_command.dart';
 import '../domain/chat_actions.dart';
 import '../domain/chat_interpreter.dart';
@@ -558,8 +559,10 @@ class ChatController extends ChangeNotifier {
           return;
         }
         if (cmd != null) {
-          parsed = cmd.toInterpretation(text, clock.now());
-          fromModel = parsed.intent != ChatIntent.unknown;
+          final mi = cmd.toInterpretation(text, clock.now());
+          final chosen = chooseInterpretation(parsed, mi);
+          fromModel = identical(chosen, mi) && mi.intent != ChatIntent.unknown;
+          parsed = chosen;
         }
       } on TimeoutException {
         _add(

@@ -209,7 +209,7 @@ final _dayOfMonthPattern = RegExp(
   caseSensitive: false,
 );
 final _queryPattern = RegExp(
-  r'\b(agenda|jadwal|kegiatan)\b',
+  r'\b(agenda|jadwal|kegiatan)(ku|mu|nya)?\b',
   caseSensitive: false,
 );
 final _createVerbPattern = RegExp(

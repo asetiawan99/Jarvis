@@ -60,6 +60,26 @@ class IoModelFiles implements ModelFiles {
   }
 
   @override
+  Future<void> writeStream(
+    String path,
+    Stream<List<int>> data,
+    void Function(int written) onProgress,
+  ) async {
+    final sink = File(path).openWrite();
+    var n = 0;
+    try {
+      await for (final chunk in data) {
+        sink.add(chunk);
+        n += chunk.length;
+        onProgress(n);
+      }
+      await sink.flush();
+    } finally {
+      await sink.close();
+    }
+  }
+
+  @override
   Future<String> sha256Of(String path) async {
     final native = _nativeSha256;
     if (native != null) {

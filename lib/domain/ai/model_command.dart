@@ -15,15 +15,11 @@ const assistantSchema = <String, Object?>{
   'properties': {
     'intent': {
       'type': 'string',
-      'enum': [
-        'create',
-        'query',
-        'edit',
-        'cancel',
-        'done',
-        'snooze',
-        'unknown',
-      ],
+      // Tindakan atas kegiatan yang ada (ubah/batal/selesai/tunda) TIDAK
+      // diminta dari model: uji 100 perintah menunjukkan Qwen3-0.6B
+      // mengira pembuatan pengingat sebagai "edit" (gerbang gagal).
+      // Kata kerja tindakan ditangani pengenal pola secara pasti.
+      'enum': ['create', 'query', 'unknown'],
     },
     'title': {'type': 'string', 'maxLength': 80},
     'date': {'type': 'string', 'maxLength': 40},
@@ -38,12 +34,11 @@ const assistantSchema = <String, Object?>{
 };
 
 const assistantSystemPrompt = '''
-Kamu pengurai perintah untuk aplikasi pengingat berbahasa Indonesia.
-Ubah pesan pengguna menjadi JSON. Jangan menjawab dengan kalimat.
-- intent: "create" membuat pengingat baru; "query" melihat agenda; "edit" memindah jadwal kegiatan yang ada; "cancel" membatalkan; "done" menandai selesai; "snooze" menunda; selain itu "unknown".
+Ubah pesan pengingat berbahasa Indonesia menjadi JSON, tanpa kalimat.
+- intent: "create" bila pengguna ingin membuat pengingat/kegiatan, "query" bila ingin melihat agenda/jadwal, selain itu "unknown".
 - title: nama kegiatan singkat tanpa kata tanggal/jam (kosong bila tidak ada).
-- date: SALIN ungkapan tanggal (untuk edit: tanggal BARU) persis seperti ditulis, mis. "besok", "senin" (kosong bila tidak ada). Jangan menghitung.
-- time: SALIN ungkapan jam (untuk edit: jam BARU; untuk snooze: lama, mis. "15 menit") persis seperti ditulis (kosong bila tidak ada). Jangan menebak pagi/malam.
+- date: SALIN ungkapan tanggal persis seperti ditulis, mis. "besok", "lusa", "senin", "5 desember" (kosong bila tidak ada). Jangan menghitung tanggal.
+- time: SALIN ungkapan jam persis seperti ditulis, mis. "jam 8 malam", "19.30" (kosong bila tidak ada). Jangan menebak pagi/malam.
 - category: pribadi, kuliah, pekerjaan, atau none.
 Contoh: "besok jam 7 pagi rapat tim" -> {"intent":"create","title":"Rapat tim","date":"besok","time":"jam 7 pagi","category":"pekerjaan"}
 Contoh: "apa saja agendaku lusa?" -> {"intent":"query","title":"","date":"lusa","time":"","category":"none"}''';

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/app_scope.dart';
@@ -63,6 +64,8 @@ class _Body extends StatelessWidget {
               'internet. Agenda dan pengingat tetap berjalan tanpa model.',
         ),
         _FreeSpace(ai: ai),
+        const SizedBox(height: AppSpacing.md),
+        _ImportBox(ai: ai),
         const SectionTitle('Katalog model'),
         for (final m in ai.catalog) ...[
           _ModelCard(ai: ai, model: m),
@@ -180,6 +183,77 @@ class _ActiveCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Impor file GGUF yang sudah ada di HP (tanpa unduh di aplikasi). File
+/// diterima hanya bila ukuran dan SHA-256-nya sama dengan katalog.
+class _ImportBox extends StatelessWidget {
+  const _ImportBox({required this.ai});
+
+  final LocalAiController ai;
+
+  Future<void> _pick(BuildContext context) async {
+    final PlatformFile? file;
+    try {
+      file = await FilePicker.pickFile(dialogTitle: 'Pilih file model GGUF');
+    } on Object {
+      if (context.mounted) {
+        showStatus(context, 'Pemilih file tidak bisa dibuka.');
+      }
+      return;
+    }
+    if (file == null) return;
+    final id = await ai.importFile(
+      name: file.name,
+      size: await file.length(),
+      data: file.readAsByteStream(),
+    );
+    if (!context.mounted) return;
+    showStatus(
+      context,
+      id == null ? 'File tidak dipasang.' : (ai.importMessage ?? 'Terpasang.'),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OutlinedButton.icon(
+          key: const Key('ai-import'),
+          onPressed: ai.importing || ai.downloading || ai.switching
+              ? null
+              : () => _pick(context),
+          icon: const Icon(Icons.file_open_outlined),
+          label: const Text('Impor file model dari HP'),
+        ),
+        if (ai.importing) ...[
+          const SizedBox(height: AppSpacing.sm),
+          const LinearProgressIndicator(),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            '${ai.importMessage ?? 'Menyalin…'} '
+            '${ai.importReceived > 0 ? formatBytes(ai.importReceived) : ''}',
+            key: const Key('ai-import-progress'),
+            style: text.bodySmall,
+          ),
+        ] else if (ai.importMessage != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          NoticeBanner(
+            key: const Key('ai-import-message'),
+            icon: ai.importFailed ? Icons.error_outline : Icons.check_circle,
+            background: ai.importFailed
+                ? AppColors.dangerSoft
+                : AppColors.successSoft,
+            foreground: ai.importFailed ? AppColors.danger : AppColors.success,
+            message: ai.importMessage!,
+          ),
+        ],
+      ],
     );
   }
 }

@@ -60,6 +60,13 @@ abstract interface class ModelFiles {
 
   /// SHA-256 isi file (hex huruf kecil). Dijalankan di luar UI isolate.
   Future<String> sha256Of(String path);
+
+  /// Menyalin [data] ke [path] (impor file model dari pemilih file).
+  Future<void> writeStream(
+    String path,
+    Stream<List<int>> data,
+    void Function(int written) onProgress,
+  );
 }
 
 abstract interface class ModelDownloader {

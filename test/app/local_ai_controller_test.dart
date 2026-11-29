@@ -150,7 +150,7 @@ void main() {
       expect(await c.activate('a'), isTrue);
       expect(prefs.active, 'a');
       expect(await c.activate('b'), isTrue);
-      expect(runtime.log, [
+      expect(runtime.log.where((l) => !l.startsWith('generate')), [
         'load /models/a.gguf',
         'unload /models/a.gguf',
         'load /models/b.gguf',
@@ -227,6 +227,49 @@ void main() {
     );
   });
 
+  group('impor file', () {
+    Stream<List<int>> stream(List<int> b) => Stream.value(b);
+
+    test('cocok katalog: terpasang tanpa unduh', () async {
+      final c = make();
+      await c.init();
+      final bytes = modelBytes('b', b.sizeBytes);
+      final id = await c.importFile(
+        name: 'qwen.gguf',
+        size: bytes.length,
+        data: stream(bytes),
+      );
+      expect(id, 'b');
+      expect(c.entry('b').status, InstallStatus.installed);
+      expect(files.data.containsKey('/models/b.gguf'), isTrue);
+      expect(files.data.keys.where((k) => k.endsWith('.part')), isEmpty);
+      expect(downloader.offsets, isEmpty);
+      expect(await c.activate('b'), isTrue);
+    });
+
+    test('ukuran atau checksum tidak cocok: ditolak, sisa dihapus', () async {
+      final c = make();
+      await c.init();
+      expect(
+        await c.importFile(name: 'x.gguf', size: 123, data: stream([1, 2])),
+        isNull,
+      );
+      expect(c.importMessage, contains('tidak cocok dengan model'));
+      final fake = List<int>.filled(a.sizeBytes, 9);
+      expect(
+        await c.importFile(
+          name: 'palsu.gguf',
+          size: fake.length,
+          data: stream(fake),
+        ),
+        isNull,
+      );
+      expect(c.importFailed, isTrue);
+      expect(c.importMessage, contains('Checksum'));
+      expect(files.data, isEmpty);
+    });
+  });
+
   group('inferensi', () {
     const schema = <String, Object?>{'type': 'object'};
 
@@ -265,6 +308,28 @@ void main() {
       await expectLater(run, throwsA(isA<InferenceCancelled>()));
       expect(await switched, isTrue);
       expect(c.inferring, isFalse);
+    });
+
+    test('pemanasan setelah aktif memberi jalan pada pesan pengguna', () async {
+      final c = await installed(['a']);
+      runtime.hold = Completer<void>();
+      expect(await c.activate('a'), isTrue);
+      await Future<void>.delayed(Duration.zero);
+      // Pemanasan sedang berjalan (tertahan), bukan dianggap sibuk.
+      expect(c.inferring, isFalse);
+      runtime.hold = null;
+      final out = await c.runJson(system: 's', user: 'u', schema: schema);
+      expect(out, contains('Rapat tim'));
+    });
+
+    test('prepare memuat model aktif lebih awal', () async {
+      final first = await installed(['a']);
+      await first.activate('a');
+      final c = make();
+      await c.init();
+      expect(c.runtimeStatus, RuntimeStatus.notLoaded);
+      await c.prepare();
+      expect(c.runtimeStatus, RuntimeStatus.ready);
     });
 
     test('tanpa model aktif: ModelUnavailable', () async {

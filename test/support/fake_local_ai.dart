@@ -47,6 +47,20 @@ class FakeModelFiles implements ModelFiles {
     return sha256Hex(data[path]!);
   }
 
+  @override
+  Future<void> writeStream(
+    String path,
+    Stream<List<int>> data,
+    void Function(int written) onProgress,
+  ) async {
+    final all = <int>[];
+    await for (final c in data) {
+      all.addAll(c);
+      onProgress(all.length);
+    }
+    write(path, all);
+  }
+
   void write(String path, List<int> bytes, {bool append = false}) {
     data[path] = [if (append) ...?data[path], ...bytes];
     modified[path] = DateTime(2026, 1, 1, 0, 0, _tick++);

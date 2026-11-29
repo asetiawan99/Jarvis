@@ -79,7 +79,8 @@ final _doneWords = RegExp(
 );
 final _snooze = RegExp(r'\b(tunda|tundain|snooze)\b', caseSensitive: false);
 final _delete = RegExp(
-  r'\b(batal|batalkan|batalin|hapus|hapuskan|hapusin|cancel)\b',
+  r'\b(batal|batalkan|batalin|hapus|hapuskan|hapusin|cancel)\b'
+  r'|\b(nggak|ngga|gak|ga|tidak|tak)\s+jadi\b',
   caseSensitive: false,
 );
 final _edit = RegExp(
@@ -141,7 +142,12 @@ Duration? _durationIn(String lower) {
 
 /// Sisa kata setelah kata kerja, waktu, dan pengisi dibuang = judul target.
 String _queryOf(String text, DateTime now) {
-  var t = text.toLowerCase();
+  // Kata "jadwal/kegiatan" dibuang dulu agar tidak dibaca sebagai
+  // permintaan melihat agenda.
+  var t = text.toLowerCase().replaceAll(
+    RegExp(r'\b(agenda|jadwal|kegiatan|acara|pengingat)(ku|mu|nya)?\b'),
+    ' ',
+  );
   for (final p in [_doneWords, _snooze, _delete, _edit, _back, _duration]) {
     t = t.replaceAll(p, ' ');
   }

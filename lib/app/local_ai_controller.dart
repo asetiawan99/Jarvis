@@ -131,8 +131,16 @@ class LocalAiController extends ChangeNotifier {
   /// Sedang memuat atau mengganti model.
   bool get switching => _switching;
 
-  /// Chat sedang menunggu jawaban model.
-  bool get inferring => _inference != null;
+  /// Chat sedang menunggu jawaban model (bukan pemanasan).
+  bool get inferring => _inference != null && !_warming;
+
+  bool _warming = false;
+
+  /// Impor file model dari HP sedang berjalan.
+  bool importing = false;
+  int importReceived = 0;
+  String? importMessage;
+  bool importFailed = false;
 
   /// Ada unduhan berjalan (satu per satu agar ruang dan jaringan terkendali).
   bool get downloading => _downloads.isNotEmpty;
@@ -363,6 +371,103 @@ class LocalAiController extends ChangeNotifier {
   /// Mengulang unduhan yang gagal (melanjutkan sisa file sementara).
   Future<void> retry(String id) => download(id);
 
+  // ---------------------------------------------------------------- impor
+
+  /// Impor file GGUF dari HP (pemilih file). File hanya diterima bila
+  /// ukuran dan SHA-256-nya sama dengan salah satu model di katalog.
+  /// Mengembalikan id model, atau null bila ditolak.
+  Future<String?> importFile({
+    required String name,
+    required int? size,
+    required Stream<List<int>> data,
+  }) async {
+    if (importing || downloading || _switching) return null;
+    final bySize = [
+      for (final m in catalog)
+        if (m.verified && (size == null || m.sizeBytes == size)) m,
+    ];
+    void fail(String msg) {
+      importing = false;
+      importFailed = true;
+      importMessage = msg;
+      notifyListeners();
+    }
+
+    importing = true;
+    importFailed = false;
+    importReceived = 0;
+    importMessage = 'Menyalin $name…';
+    notifyListeners();
+    if (bySize.isEmpty) {
+      final sz = size == null ? 'ukuran tidak diketahui' : formatBytes(size);
+      fail(
+        'File "$name" ($sz) tidak cocok dengan model di katalog. Hanya file '
+        'GGUF dari katalog yang bisa dipasang.',
+      );
+      return null;
+    }
+    final need = (size ?? bySize.first.sizeBytes) + spaceMargin;
+    final free = await files.freeBytes();
+    if (free != null && free < need) {
+      fail(
+        'Ruang kosong tidak cukup: perlu ${formatBytes(need)}, tersedia '
+        '${formatBytes(free)}.',
+      );
+      return null;
+    }
+    final temp = await files.tempPathFor('impor.gguf');
+    try {
+      var last = 0;
+      await files.writeStream(temp, data, (n) {
+        if (n - last >= 1000000) {
+          last = n;
+          importReceived = n;
+          notifyListeners();
+        }
+      });
+    } on Object catch (e) {
+      await files.delete(temp);
+      fail('File tidak bisa disalin: $e');
+      return null;
+    }
+    final info = await files.stat(temp);
+    final matches = [
+      for (final m in bySize)
+        if (m.sizeBytes == info?.size) m,
+    ];
+    if (matches.isEmpty) {
+      await files.delete(temp);
+      fail('Ukuran file tidak cocok dengan model mana pun di katalog.');
+      return null;
+    }
+    importMessage = 'Memeriksa checksum…';
+    notifyListeners();
+    final hash = await files.sha256Of(temp);
+    ModelSpec? m;
+    for (final c in matches) {
+      if (c.sha256 == hash) m = c;
+    }
+    if (m == null) {
+      await files.delete(temp);
+      fail(
+        'Checksum SHA-256 tidak cocok dengan katalog. File mungkin rusak '
+        'atau versi lain; tidak dipasang.',
+      );
+      return null;
+    }
+    final target = await files.pathFor(m.fileName);
+    if (_loadedId == m.id) await _unload();
+    await files.delete(target);
+    await files.rename(temp, target);
+    final fin = await files.stat(target);
+    if (fin != null) await prefs.setVerifiedMarker(m.id, fileMarker(fin));
+    importing = false;
+    importMessage = '${m.name} terpasang dari file.';
+    _entries[m.id] = const ModelEntry(status: InstallStatus.installed);
+    notifyListeners();
+    return m.id;
+  }
+
   // ------------------------------------------------------------ verifikasi
 
   /// File terpasang utuh: ukuran sama, dan SHA-256 dicek ulang bila file
@@ -421,6 +526,7 @@ class LocalAiController extends ChangeNotifier {
         _activeId = id;
         _runtime = RuntimeStatus.ready;
         await prefs.setActiveModelId(id);
+        unawaited(_warmUp());
         return true;
       } on Object catch (e) {
         final failure = '${m.name} gagal dimuat: ${_short(e)}';
@@ -517,6 +623,8 @@ class LocalAiController extends ChangeNotifier {
     if (!modelUsable) {
       throw const ModelUnavailable('Belum ada model lokal yang siap.');
     }
+    // Pemanasan memberi jalan untuk permintaan pengguna.
+    if (_warming) await _stopInference();
     if (_inference != null) {
       throw const ModelUnavailable('Model sedang memproses permintaan lain.');
     }
@@ -545,6 +653,52 @@ class LocalAiController extends ChangeNotifier {
       _inferenceDone?.complete();
       _inferenceDone = null;
       notifyListeners();
+    }
+  }
+
+  /// Memuat model aktif lebih awal (saat layar chat dibuka) lalu
+  /// memanaskannya, agar pesan pertama tidak menunggu muat + pemanasan.
+  Future<void> prepare() async {
+    if (!modelUsable || _inference != null) return;
+    if (_loadedId == _activeId && _runtime == RuntimeStatus.ready) return;
+    try {
+      await _ensureLoaded();
+      await _warmUp();
+    } on Object {
+      // Status gagal sudah dicatat; chat tetap memakai pola/formulir.
+    }
+  }
+
+  /// Satu generasi kecil setelah model dimuat: membaca bobot dari
+  /// penyimpanan ke memori dan menyiapkan graf, sehingga jawaban pertama
+  /// lebih cepat. Dibatalkan otomatis bila pengguna mengirim pesan.
+  Future<void> _warmUp() async {
+    if (_inference != null || _loadedId == null) return;
+    final token = CancelToken();
+    _inference = token;
+    _warming = true;
+    _inferenceDone = Completer<void>();
+    try {
+      await runtime.generateJson(
+        system: 'Balas JSON.',
+        user: 'besok jam 7 pagi rapat',
+        schema: const {
+          'type': 'object',
+          'properties': {
+            'ok': {'type': 'boolean'},
+          },
+          'required': ['ok'],
+        },
+        cancel: token,
+        maxTokens: 8,
+      );
+    } on Object {
+      // Pemanasan boleh gagal/dibatalkan.
+    } finally {
+      _warming = false;
+      _inference = null;
+      _inferenceDone?.complete();
+      _inferenceDone = null;
     }
   }
 

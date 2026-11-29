@@ -23,6 +23,16 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // AI lokal: muat dan panaskan model aktif selagi pengguna mengetik.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(AppScope.of(context).localAi?.prepare());
+    });
+  }
+
   final _input = TextEditingController();
   final _scroll = ScrollController();
 
