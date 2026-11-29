@@ -77,6 +77,11 @@ class MainActivity : FlutterActivity() {
                             }.start()
                         }
                     }
+                    // Widget "Berikutnya": file isi sudah ditulis Dart.
+                    "updateAgendaWidget" -> {
+                        AgendaWidget.refreshAll(applicationContext)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }

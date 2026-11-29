@@ -6,6 +6,8 @@ import '../data/sqlite_reminder_store.dart';
 import '../domain/clock.dart';
 import '../platform/local_notifications_gateway.dart';
 import 'reminder_service.dart';
+import '../domain/widget_snapshot.dart';
+import '../platform/home_widget_sink.dart';
 
 /// Rakitan penyimpanan + penjadwal yang sama untuk aplikasi dan tugas latar.
 class CoreServices {
@@ -35,6 +37,7 @@ class CoreServices {
     Clock clock, {
     required bool Function() hideOnLockScreen,
     bool listen = true,
+    AgendaWidgetSink? widget = const HomeWidgetSink(),
   }) => ReminderService(
     clock: clock,
     source: repository,
@@ -42,5 +45,6 @@ class CoreServices {
     gateway: gateway,
     hideOnLockScreen: hideOnLockScreen,
     repository: listen ? repository : null,
+    widget: widget,
   );
 }
