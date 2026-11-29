@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../domain/models.dart';
 import '../domain/widget_snapshot.dart';
+import '../presentation/theme/tokens.dart';
 
 /// Menulis isi widget "Berikutnya" ke file internal aplikasi lalu meminta
 /// Android memperbarui widget. Bisa dipanggil dari tugas latar: bila kanal
@@ -20,7 +21,15 @@ class HomeWidgetSink implements AgendaWidgetSink {
     final dir = await getApplicationSupportDirectory();
     final file = File('${dir.path}/$fileName');
     final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(widgetJson(occurrences, now), flush: true);
+    await tmp.writeAsString(
+      widgetJson(
+        occurrences,
+        now,
+        // Warna teks kategori (ARGB, gelap agar terbaca di latar widget).
+        colorOf: (c) => CategoryStyle.of(c).foreground.toARGB32(),
+      ),
+      flush: true,
+    );
     await tmp.rename(file.path);
     try {
       await _channel.invokeMethod<void>('updateAgendaWidget');

@@ -165,17 +165,18 @@ class MonthCalendar extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    for (final cat in Category.values)
-                      if (cats.contains(cat))
-                        Container(
-                          width: 5,
-                          height: 5,
-                          margin: const EdgeInsets.symmetric(horizontal: 1),
-                          decoration: BoxDecoration(
-                            color: CategoryStyle.of(cat).dot,
-                            shape: BoxShape.circle,
-                          ),
+                    // Paling banyak 4 titik agar muat di sel (9+ kategori).
+                    for (final cat
+                        in Category.values.where(cats.contains).take(4))
+                      Container(
+                        width: 5,
+                        height: 5,
+                        margin: const EdgeInsets.symmetric(horizontal: 1),
+                        decoration: BoxDecoration(
+                          color: CategoryStyle.of(cat).dot,
+                          shape: BoxShape.circle,
                         ),
+                      ),
                   ],
                 ),
               ),

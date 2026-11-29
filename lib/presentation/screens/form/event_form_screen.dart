@@ -454,9 +454,19 @@ class _EventFormScreenState extends State<EventFormScreen> {
                 for (final c in Category.values)
                   ChoiceChip(
                     key: Key('form-cat-${c.name}'),
-                    avatar: Icon(CategoryStyle.of(c).icon, size: 18),
+                    avatar: Icon(
+                      CategoryStyle.of(c).icon,
+                      size: 18,
+                      color: CategoryStyle.of(c).foreground,
+                    ),
                     label: Text(c.label),
                     selected: _category == c,
+                    selectedColor: CategoryStyle.of(c).background,
+                    side: BorderSide(
+                      color: _category == c
+                          ? CategoryStyle.of(c).dot
+                          : AppColors.outline,
+                    ),
                     onSelected: (_) => _update(() => _category = c),
                   ),
               ],

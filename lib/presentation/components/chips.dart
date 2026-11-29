@@ -143,6 +143,7 @@ class FilterPills<T> extends StatelessWidget {
     required this.labelOf,
     required this.onSelected,
     this.iconOf,
+    this.styleOf,
     super.key,
   });
 
@@ -150,6 +151,9 @@ class FilterPills<T> extends StatelessWidget {
   final T selected;
   final String Function(T) labelOf;
   final IconData? Function(T)? iconOf;
+
+  /// Warna kategori untuk ikon dan latar saat terpilih (opsional).
+  final CategoryStyle? Function(T)? styleOf;
   final ValueChanged<T> onSelected;
 
   @override
@@ -165,11 +169,18 @@ class FilterPills<T> extends StatelessWidget {
               label: Text(labelOf(v)),
               avatar: iconOf?.call(v) == null
                   ? null
-                  : Icon(iconOf!(v), size: 16, color: AppColors.text),
+                  : Icon(
+                      iconOf!(v),
+                      size: 16,
+                      color: styleOf?.call(v)?.foreground ?? AppColors.text,
+                    ),
               selected: v == selected,
+              selectedColor: styleOf?.call(v)?.background,
               onSelected: (_) => onSelected(v),
               labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: v == selected ? AppColors.primaryDeep : AppColors.text,
+                color: v == selected
+                    ? (styleOf?.call(v)?.foreground ?? AppColors.primaryDeep)
+                    : AppColors.text,
               ),
               side: v == selected
                   ? BorderSide.none

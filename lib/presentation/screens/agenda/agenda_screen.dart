@@ -157,6 +157,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
           selected: _filter,
           labelOf: (c) => c?.label ?? 'Semua',
           iconOf: (c) => c == null ? null : CategoryStyle.of(c).icon,
+          styleOf: (c) => c == null ? null : CategoryStyle.of(c),
           onSelected: (c) => setState(() => _filter = c),
         ),
         const SizedBox(height: AppSpacing.lg),

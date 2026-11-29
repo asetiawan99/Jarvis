@@ -9,6 +9,8 @@ import '../../components/dialogs.dart';
 import '../../components/layout.dart';
 import '../../theme/tokens.dart';
 import '../../../app/app_info.dart';
+import '../../../domain/category_catalog.dart';
+import 'category_screen.dart';
 import 'privacy_screen.dart';
 
 /// UI-06 Pengaturan.
@@ -68,6 +70,18 @@ class SettingsScreen extends StatelessWidget {
                   label: 'Kesiapan pengingat',
                   value: _readinessLabel(services),
                   onTap: () => AppRoutes.openReadiness(context),
+                ),
+              ],
+            ),
+            const SectionTitle('Kegiatan'),
+            SectionCard(
+              children: [
+                DetailRow(
+                  key: const Key('settings-categories'),
+                  icon: Icons.label_outline,
+                  label: 'Kategori',
+                  value: '${CategoryCatalog.current.items.length}',
+                  onTap: () => CategoryListScreen.open(context),
                 ),
               ],
             ),
