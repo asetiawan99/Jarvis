@@ -33,7 +33,8 @@ class AgendaWidget : AppWidgetProvider() {
         if (intent.action == ACTION_REFRESH ||
             intent.action == Intent.ACTION_TIME_CHANGED ||
             intent.action == Intent.ACTION_TIMEZONE_CHANGED ||
-            intent.action == Intent.ACTION_DATE_CHANGED
+            intent.action == Intent.ACTION_DATE_CHANGED ||
+            intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
         ) {
             refreshAll(context)
         }
@@ -145,6 +146,10 @@ class AgendaWidget : AppWidgetProvider() {
             if (first == null) {
                 views.setViewVisibility(R.id.next_block, View.GONE)
                 views.setViewVisibility(R.id.empty_text, View.VISIBLE)
+                views.setTextViewText(
+                    R.id.empty_text,
+                    "Tidak ada kegiatan berikutnya. Ketuk untuk membuka RITME.",
+                )
             } else {
                 views.setViewVisibility(R.id.next_block, View.VISIBLE)
                 views.setViewVisibility(R.id.empty_text, View.GONE)

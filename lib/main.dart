@@ -10,6 +10,7 @@ import 'app/app_scope.dart';
 import 'app/bootstrap.dart';
 import 'app/chat_controller.dart';
 import 'app/import_session.dart';
+import 'app/licenses.dart';
 import 'app/local_ai_chat_model.dart';
 import 'app/local_ai_controller.dart';
 import 'app/notification_responder.dart';
@@ -30,6 +31,7 @@ import 'platform/tesseract_ocr_engine.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerExtraLicenses();
   await pdfrxFlutterInitialize();
   final prefs = await SharedPreferences.getInstance();
   const clock = SystemClock();

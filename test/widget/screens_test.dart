@@ -63,6 +63,16 @@ void main() {
     expect(find.text('Jadwalmu, lewat percakapan'), findsOneWidget);
   });
 
+  testWidgets('Pengaturan membuka kebijakan privasi (UU PDP)', (tester) async {
+    await pumpApp(tester);
+    await goSettings(tester);
+    await scrollTo(tester, find.byKey(const Key('settings-privacy')));
+    await tester.tap(find.byKey(const Key('settings-privacy')));
+    await tester.pumpAndSettle();
+    expect(find.text('Kebijakan Privasi RITME'), findsOneWidget);
+    expect(find.text('Data yang diproses'), findsOneWidget);
+  });
+
   testWidgets('ubah nama tampilan', (tester) async {
     final s = await pumpApp(tester);
     await goSettings(tester);

@@ -55,6 +55,9 @@ flutter:
     # assets/tessdata/LICENSE). Disalin ke penyimpanan internal saat OCR.
     - assets/tessdata/ind.traineddata
     - assets/tessdata/eng.traineddata
+    # Kebijakan privasi dan teks lisensi untuk layar Privasi & Lisensi.
+    - assets/legal/kebijakan_privasi.md
+    - assets/legal/apache-2.0.txt
 
 # llamadart: hanya runtime llama.cpp dengan backend CPU untuk Android (tanpa
 # LiteRT-LM, Vulkan, WebGPU) agar APK tidak membengkak. Galaxy A26 memakai CPU.

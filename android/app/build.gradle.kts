@@ -1,8 +1,24 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Kunci rilis RITME (dibuat dan disimpan pemilik produk; TIDAK di-commit).
+// android/key.properties berisi storeFile, storePassword, keyAlias,
+// keyPassword. Lihat docs/RILIS.md.
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) load(FileInputStream(keystorePropertiesFile))
+}
+val hasReleaseKey = keystorePropertiesFile.exists()
+
+// Hanya untuk memeriksa build rilis tanpa kunci (R8, ukuran): -Pritme.debugSigning=true.
+// APK hasilnya bertanda tangan debug dan TIDAK boleh didistribusikan.
+val allowDebugSigning = (project.findProperty("ritme.debugSigning") as String?) == "true"
 
 android {
     namespace = "com.antech.ritme"
@@ -35,11 +51,24 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = when {
+                hasReleaseKey -> signingConfigs.getByName("release")
+                allowDebugSigning -> signingConfigs.getByName("debug")
+                else -> null
+            }
         }
     }
 }
@@ -58,4 +87,20 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // Layar pembuka RITME (Android 12+ API SplashScreen, kompatibel ke 8).
     implementation("androidx.core:core-splashscreen:1.2.0")
+}
+
+// Build rilis tanpa kunci rilis ditolak, agar tidak ada APK rilis yang
+// tanpa sengaja bertanda tangan kunci debug.
+gradle.taskGraph.whenReady {
+    val releaseTask = allTasks.any {
+        it.project == project &&
+            (it.name.startsWith("assemble") || it.name.startsWith("bundle")) &&
+            it.name.endsWith("Release")
+    }
+    if (releaseTask && !hasReleaseKey && !allowDebugSigning) {
+        throw GradleException(
+            "android/key.properties tidak ditemukan: build rilis RITME wajib " +
+                "memakai kunci rilis. Lihat docs/RILIS.md.",
+        )
+    }
 }

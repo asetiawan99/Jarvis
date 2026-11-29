@@ -9,6 +9,7 @@ import '../../components/dialogs.dart';
 import '../../components/layout.dart';
 import '../../theme/tokens.dart';
 import '../../../app/app_info.dart';
+import 'privacy_screen.dart';
 
 /// UI-06 Pengaturan.
 class SettingsScreen extends StatelessWidget {
@@ -96,6 +97,18 @@ class SettingsScreen extends StatelessWidget {
                     'perangkat ini. Internet hanya dipakai saat Anda mengunduh '
                     'model di AI Lokal; isi agenda dan chat tidak dikirim.',
                   ),
+                ),
+                DetailRow(
+                  key: const Key('settings-privacy'),
+                  icon: Icons.privacy_tip_outlined,
+                  label: 'Kebijakan privasi',
+                  onTap: () => PrivacyScreen.open(context),
+                ),
+                DetailRow(
+                  key: const Key('settings-licenses'),
+                  icon: Icons.gavel_outlined,
+                  label: 'Lisensi pihak ketiga',
+                  onTap: () => openLicenses(context),
                 ),
               ],
             ),
