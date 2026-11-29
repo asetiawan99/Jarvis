@@ -2,15 +2,16 @@
 
 Aplikasi Android pribadi (Flutter, offline) untuk mengelola kegiatan pribadi, kuliah, dan pekerjaan lewat agenda dan chat.
 
-> **Status: Tahap C-2 (impor PDF dan foto/OCR).** Agenda tersimpan permanen di SQLite, pengingat berbunyi lewat notifikasi Android, cadangan terenkripsi tersedia, dan jadwal bisa diimpor dari XLSX (tabel atau roster shift), CSV, ICS, PDF teks, PDF scan, foto JPG/PNG (OCR Tesseract di HP), serta kalender bulanan (kalender pendidikan) dengan pratinjau, duplikat, pembaruan, dan pembatalan kelompok. Model AI lokal (Tahap D) **belum** ada. APK untuk uji HP dibuat setelah Tahap D. Lihat [Daftar simulasi](#daftar-simulasi-dan-yang-belum-terintegrasi).
+> **Status: Tahap D berjalan — AI Lokal (Pengaturan → AI Lokal: unduh, verifikasi, aktifkan, ganti, hapus model Qwen; chat memakai model untuk kalimat bebas, tetap lewat draf).** Sebelumnya: **Tahap C-2 (impor PDF dan foto/OCR).** Agenda tersimpan permanen di SQLite, pengingat berbunyi lewat notifikasi Android, cadangan terenkripsi tersedia, dan jadwal bisa diimpor dari XLSX (tabel atau roster shift), CSV, ICS, PDF teks, PDF scan, foto JPG/PNG (OCR Tesseract di HP), serta kalender bulanan (kalender pendidikan) dengan pratinjau, duplikat, pembaruan, dan pembatalan kelompok. Model AI lokal (Tahap D) **belum** ada. APK untuk uji HP dibuat setelah Tahap D. Lihat [Daftar simulasi](#daftar-simulasi-dan-yang-belum-terintegrasi).
 
 - PRD: [docs/PRD_Pengingat_Pribadi_Android_v1.0.md](docs/PRD_Pengingat_Pribadi_Android_v1.0.md)
 - Rencana Tahap A: [docs/RENCANA_TAHAP_A.md](docs/RENCANA_TAHAP_A.md)
 - Rencana Tahap B (paket, SDK, format cadangan): [docs/RENCANA_TAHAP_B.md](docs/RENCANA_TAHAP_B.md)
 - Rencana Tahap C (impor): [docs/RENCANA_TAHAP_C.md](docs/RENCANA_TAHAP_C.md)
+- Rencana Tahap D (asisten lokal, katalog model): [docs/RENCANA_TAHAP_D.md](docs/RENCANA_TAHAP_D.md)
 - Mockup UI v1.1: [docs/mockup/ui-v1.1.png](docs/mockup/ui-v1.1.png)
 - Screenshot ukuran Galaxy A26: [docs/screenshots/](docs/screenshots/)
-- Ceklis uji manual di HP: [Tahap A](docs/CEKLIS_UJI_TAHAP_A.md), [Tahap B](docs/CEKLIS_UJI_TAHAP_B.md), [Tahap C-1](docs/CEKLIS_UJI_TAHAP_C1.md), [Tahap C-2](docs/CEKLIS_UJI_TAHAP_C2.md)
+- Ceklis uji manual di HP: [Tahap A](docs/CEKLIS_UJI_TAHAP_A.md), [Tahap B](docs/CEKLIS_UJI_TAHAP_B.md), [Tahap C-1](docs/CEKLIS_UJI_TAHAP_C1.md), [Tahap C-2](docs/CEKLIS_UJI_TAHAP_C2.md), [Tahap D](docs/CEKLIS_UJI_TAHAP_D.md)
 
 | Identitas | Nilai |
 |---|---|
@@ -18,7 +19,7 @@ Aplikasi Android pribadi (Flutter, offline) untuk mengelola kegiatan pribadi, ku
 | Nama tampil | Pengingat Pribadi |
 | Flutter / Dart | **3.47.4** stable / 3.13.3 (dikunci di `pubspec.yaml`) |
 | Min / target / compile SDK | 26 / 36 / 37 (compile 37 diwajibkan plugin notifikasi) |
-| Versi aplikasi | 0.4.0 (Tahap C-2) |
+| Versi aplikasi | 0.5.0 (Tahap D) |
 
 ## Menjalankan
 
@@ -116,8 +117,8 @@ Contoh untuk dicoba di chat: `Besok jam 8 ingatkan inspeksi SP 21`. Asisten akan
 | Izin dan Kesiapan pengingat | **Nyata.** Status izin notifikasi, alarm presisi, optimasi baterai dibaca dari Android. |
 | Cadangan/pulihkan | **Nyata.** File `.ppbak` terenkripsi kata sandi (PBKDF2 + AES-256-GCM) lewat pemilih file Android. |
 | Riwayat chat | **Nyata** (tersimpan lokal, bisa dihapus tanpa menghapus agenda). |
-| Chat | Pengenal pola sederhana, **bukan** model AI (Tahap D). |
-| Model lokal | Belum ada (Tahap D). |
+| Chat | Pengenal pola untuk perintah jelas; kalimat bebas diteruskan ke model lokal bila aktif (usulan JSON divalidasi aplikasi, lalu draf dikonfirmasi). Ubah/batal/selesai/tunda lewat chat belum ada. |
+| Model lokal | **Nyata (Tahap D):** Pengaturan → AI Lokal, katalog Qwen3-0.6B / 1.7B / 4B-Instruct-2507 (GGUF Q4_K_M, revisi Hugging Face dikunci, SHA-256 dicek), unduh atas tindakan pengguna, satu model dimuat (llama.cpp lewat llamadart, CPU), berjalan dalam mode pesawat. Izin internet hanya untuk unduhan model. |
 | Impor | **Nyata untuk XLSX, CSV, ICS** lewat pemilih file Android: tabel atau roster mendatar (nama target wajib, arti kode shift dari pengguna, preset), encoding/pemisah CSV, ICS dengan zona/RRULE/EXDATE/RECURRENCE-ID. Pratinjau dengan duplikat, berubah, bermasalah; file identik dikenali; pembaruan kelompok dengan diff. Formula dan makro tidak dijalankan. **PDF teks** disusun ulang jadi tabel per halaman; **PDF scan dan foto** dibaca OCR Tesseract di HP (data bahasa `ind`+`eng` dibawa di aplikasi), foto bisa diputar dan dipotong, hasil OCR wajib ditinjau (tidak tercentang otomatis), sumber bisa dilihat berdampingan. **Kalender bulanan** (mis. kalender pendidikan PDF) dikenali otomatis: isi kotak tanggal jadi kegiatan, tulisan melebar = beberapa hari, kotak merah ditandai, daftar di samping tidak dicentang otomatis. Template jadwal siap-impor: [docs/template/](docs/template/). File contoh `jadwal_shift_contoh.xlsx` tetap tersedia. |
 | Layar kunci | Isi disembunyikan dengan visibilitas privat Android: tampil teks sistem ("konten disembunyikan"), bukan "Ada pengingat kegiatan". |
 | Widget layar utama | Belum ada (tahap kecil setelah Tahap B). |
