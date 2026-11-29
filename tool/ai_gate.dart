@@ -1,10 +1,14 @@
-// Gerbang mutu asisten di laptop: 100 perintah berlabel lewat pola dan
-// model lokal (runtime, prompt, dan skema sama dengan aplikasi).
+// Gerbang mutu asisten di laptop: ±1000 perintah berlabel (100 asli +
+// variasi) lewat pola dan model lokal (runtime, prompt, dan skema sama
+// dengan aplikasi).
 //
-//   dart run tool/ai_gate.dart path/ke/model.gguf
+//   dart run tool/ai_gate.dart path/ke/model.gguf [jumlah]
+//
+// [jumlah] opsional: contoh acak tetap (mis. 200) seperti panel di HP.
 import 'dart:io';
 
 import 'package:jarvis/domain/ai/assistant_gate.dart';
+import 'package:jarvis/domain/ai/gate_variations.dart';
 import 'package:jarvis/domain/ai/local_ai_ports.dart';
 import 'package:jarvis/domain/ai/model_command.dart';
 import 'package:jarvis/domain/chat_actions.dart';
@@ -16,6 +20,9 @@ Future<void> main(List<String> args) async {
     stderr.writeln('pakai: dart run tool/ai_gate.dart model.gguf');
     exit(64);
   }
+  final cases = args.length > 1
+      ? sampleGateCases(int.parse(args[1]))
+      : allGateCases;
   final runtime = LlamadartRuntime();
   final sw = Stopwatch()..start();
   await runtime.load(args.first);
@@ -25,7 +32,7 @@ Future<void> main(List<String> args) async {
   // seperti chat); catat waktu tiap panggilan.
   final outputs = <String, ModelCommand?>{};
   final times = <int>[];
-  for (final c in gateCases) {
+  for (final c in cases) {
     final parsed = interpret(c.text, gateNow);
     if (parseAction(c.text, gateNow) != null ||
         patternConfident(c.text, parsed)) {
@@ -43,13 +50,13 @@ Future<void> main(List<String> args) async {
     times.add(sw.elapsedMilliseconds);
     outputs[c.text] = ModelCommand.parse(raw);
   }
-  final r = runGate(model: (t) => outputs[t]);
+  final r = runGate(model: (t) => outputs[t], cases: cases);
   times.sort();
   int pct(double p) => times.isEmpty
       ? 0
       : times[(times.length * p).floor().clamp(0, times.length - 1)];
   stdout
-    ..writeln('Panggilan model: ${times.length} dari ${gateCases.length}')
+    ..writeln('Panggilan model: ${times.length} dari ${cases.length}')
     ..writeln('Waktu per panggilan: p50 ${pct(0.5)} ms, p95 ${pct(0.95)} ms')
     ..writeln(
       'Kasus lengkap benar: ${r.completeCorrect}/${r.completeTotal} '

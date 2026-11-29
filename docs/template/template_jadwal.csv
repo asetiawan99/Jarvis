@@ -1,7 +1,9 @@
 Tanggal,Kegiatan,Jam,Kategori,Catatan
-2027-01-04,Awal semester,,Pekerjaan,Jam kosong = kegiatan seharian (tanpa notifikasi)
+2027-01-04,Awal semester,,Pekerjaan,Jam kosong = kegiatan tanpa jam (tanpa pengingat)
 2027-01-06,Rapat guru,13.00-15.00,Pekerjaan,Rentang jam: mulai-selesai
 2027-01-08,Kuliah basis data,08.00,Kuliah,Hanya jam mulai juga boleh
-2027-01-09,Servis motor,16.00,Pribadi,"Kategori: Pribadi, Kuliah, atau Pekerjaan (boleh kosong)"
+2027-01-09,Servis motor,16.00,Pribadi,Kategori: nama kategori di Pengaturan → Kategori (boleh kosong)
 2027-01-11,Libur yayasan,,,Kegiatan beberapa hari: tulis satu baris per hari
 2027-01-12,Libur yayasan,,,
+2027-01-13,Rapat koordinasi bulanan,09.00-11.00,Rapat Koordinasi,Kategori baru: bawaannya Alarm
+2027-01-14,Setor tabungan,10.00,Bank,

@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/ai_gate_runner.dart';
@@ -87,11 +91,25 @@ class DebugScreen extends StatelessWidget {
                 ],
               ),
             ],
-            const SectionTitle('Uji AI lokal (100 perintah)'),
+            const SectionTitle('Uji AI lokal (200 dari ±1000 perintah)'),
             if (services.localAi case final ai?)
               _GatePanel(ai: ai)
             else
               const Text('AI lokal tidak tersedia di build ini.'),
+            const SectionTitle('Bahan uji asisten'),
+            Text(
+              'Menyimpan kalimat yang Anda ketik di chat (tanpa balasan '
+              'asisten) ke file teks pilihan Anda. Tidak ada yang dikirim '
+              'otomatis.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton.icon(
+              key: const Key('export-chat-sentences'),
+              onPressed: () => _exportSentences(context),
+              icon: const Icon(Icons.file_download_outlined),
+              label: const Text('Ekspor kalimat chat'),
+            ),
             const SectionTitle('Tombol chat'),
             OutlinedButton(
               onPressed: () async {
@@ -159,8 +177,8 @@ class _GatePanelState extends State<_GatePanel> {
                   : runner.run,
               child: Text(
                 runner.running
-                    ? 'Menjalankan ${runner.done}/100…'
-                    : 'Jalankan uji 100 perintah',
+                    ? 'Menjalankan ${runner.done}/${runner.cases.length}…'
+                    : 'Jalankan uji ${runner.cases.length} perintah',
               ),
             ),
             if (runner.running)
@@ -187,4 +205,26 @@ class _GatePanelState extends State<_GatePanel> {
       },
     );
   }
+}
+
+/// Ekspor kalimat chat pengguna ke file .txt (Alat pengembang).
+Future<void> _exportSentences(BuildContext context) async {
+  final services = AppScope.of(context);
+  final text = services.chat.exportUserSentences();
+  if (text.isEmpty) {
+    showStatus(context, 'Belum ada kalimat di chat.');
+    return;
+  }
+  final count = text.split('\n').length;
+  final day = services.clock.now().toIso8601String().substring(0, 10);
+  final uri = await FilePicker.saveFile(
+    dialogTitle: 'Simpan kalimat chat',
+    fileName: 'ritme-kalimat-chat-$day.txt',
+    bytes: Uint8List.fromList(utf8.encode('$text\n')),
+  );
+  if (!context.mounted) return;
+  showStatus(
+    context,
+    uri == null ? 'Penyimpanan dibatalkan.' : '$count kalimat tersimpan.',
+  );
 }

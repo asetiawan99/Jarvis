@@ -1,6 +1,7 @@
 // ignore_for_file: prefer_const_constructors
 import '../chat_actions.dart';
 import '../chat_interpreter.dart';
+import '../models.dart';
 import 'model_command.dart';
 
 /// Gerbang mutu asisten (PRD §12): 100 perintah berlabel, dievaluasi
@@ -36,9 +37,13 @@ class GatePlan {
     this.newHour,
     this.snooze,
     this.viaModel = false,
+    this.category,
   });
 
   final PlanKind kind;
+
+  /// Kategori draf buat (dari nama/kata kunci kategori).
+  final Category? category;
   final String title;
   final DateTime? start;
   final DateTime? date;
@@ -113,6 +118,7 @@ GatePlan planCommand(String text, DateTime now, {ModelCommand? model}) {
         title: spec.title,
         start: spec.start,
         viaModel: viaModel,
+        category: spec.category,
       );
   }
 }
@@ -127,10 +133,14 @@ class GateCase {
     this.newDate,
     this.newHour,
     this.snoozeMin,
+    this.category,
   });
 
   final String text;
   final PlanKind kind;
+
+  /// Kategori yang diharapkan (null = tidak diperiksa).
+  final Category? category;
 
   /// Kata yang wajib ada di judul (buat) atau target (tindakan).
   /// Kosong pada tindakan = merujuk kegiatan tadi.
@@ -156,7 +166,8 @@ class GateCase {
         final t = p.title.toLowerCase();
         return p.kind == PlanKind.create &&
             p.start == start &&
-            words.every(t.contains);
+            words.every(t.contains) &&
+            (category == null || p.category == category);
       case PlanKind.edit:
       case PlanKind.delete:
       case PlanKind.done:
@@ -586,10 +597,14 @@ final gateCases = <GateCase>[
   GateCase('selamat pagi', PlanKind.unknown),
 ];
 
-GateResult runGate({ModelCommand? Function(String text)? model}) {
+GateResult runGate({
+  ModelCommand? Function(String text)? model,
+  List<GateCase>? cases,
+}) {
+  final list = cases ?? gateCases;
   final plans = [
-    for (final c in gateCases)
+    for (final c in list)
       planCommand(c.text, gateNow, model: model?.call(c.text)),
   ];
-  return GateResult(gateCases, plans);
+  return GateResult(list, plans);
 }

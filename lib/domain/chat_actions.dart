@@ -27,6 +27,7 @@ class ActionRequest {
     this.newMinute = 0,
     this.newPeriod,
     this.snooze,
+    this.newExact24 = false,
   });
 
   final ActionKind kind;
@@ -49,8 +50,13 @@ class ActionRequest {
   /// Tunda: lama penundaan (bawaan 10 menit).
   final Duration? snooze;
 
+  /// Jam baru ditulis "09.00"/"14.30": format 24 jam.
+  final bool newExact24;
+
   bool get hasNewTime => newHour != null;
-  int? get resolvedNewHour => resolveHour(newHour, newPeriod);
+  int? get resolvedNewHour => newExact24 && newPeriod == null
+      ? newHour
+      : resolveHour(newHour, newPeriod);
   bool get newHourAmbiguous => newHour != null && resolvedNewHour == null;
 
   ActionRequest withTime(int hour, int minute, DayPeriod? period) =>
@@ -170,7 +176,9 @@ ActionRequest? parseAction(String text, DateTime now) {
     kind = ActionKind.done;
   } else if (_delete.hasMatch(lower)) {
     kind = ActionKind.delete;
-  } else if (_snooze.hasMatch(lower) && !_split.hasMatch(lower)) {
+  } else if (_snooze.hasMatch(lower) &&
+      (!_split.hasMatch(lower) || _durationIn(lower) != null)) {
+    // "tunda setor ke bank 30 menit": ada lama tunda → tunda, bukan pindah.
     kind = ActionKind.snooze;
   } else if (_edit.hasMatch(lower) || _snooze.hasMatch(lower)) {
     kind = ActionKind.edit;
@@ -199,6 +207,7 @@ ActionRequest? parseAction(String text, DateTime now) {
     newHour: next?.hour,
     newMinute: next?.minute ?? 0,
     newPeriod: next?.period,
+    newExact24: next?.exact24 ?? false,
     snooze: kind == ActionKind.snooze
         ? (_durationIn(lower) ?? const Duration(minutes: 10))
         : null,

@@ -108,6 +108,21 @@ Keputusan pengguna setelah mencoba APK rilis 0.5.0 di HP; menggantikan PRD bila 
 | 3 | Tombol chat cukup di Beranda | Tombol chat melayang hanya di Beranda; Asisten tetap bisa dibuka dari Pengaturan. |
 | 4 | Pindah bulan harus lewat panah | Geser kiri = bulan berikutnya, geser kanan = bulan sebelumnya, di bagian mana pun pada kalender. Panah tetap ada. |
 
+## Versi 0.6.0: kategori, alarm, Beranda (30 November 2026)
+
+Keputusan pengguna setelah diskusi; menggantikan PRD bila berbeda.
+
+| No | Permintaan | Hasil |
+|---|---|---|
+| 1 | Kategori baru, bisa ditambah/diubah sendiri | Tabel `categories` (skema v3). 9 bawaan; Pribadi/Kuliah/Pekerjaan tetap, kegiatan lama tidak dipindah. Pengaturan → Kategori: tambah, ubah nama/warna/ikon/kata kunci/jenis pengingat bawaan, urutkan, hapus (kegiatan dipindah ke kategori pilihan). Cadangan membawa kategori. |
+| 2 | Alarm berbunyi walau HP senyap | Kegiatan berjenis Alarm dijadwalkan `setAlarmClock`; `AlarmService` memutar nada alarm HP lewat volume alarm + getar, layar alarm penuh (Matikan, Tunda 5, Tunda 10), maks. 10 menit lalu "Alarm tidak dimatikan". Dipasang ulang setelah boot/pembaruan. Tunda dicatat ke agenda saat aplikasi dibuka. Izin "notifikasi layar penuh" dan tombol Uji alarm di Kesiapan pengingat. |
+| 3 | Warna per kategori | Palet 12 warna; titik kalender (maks. 4), label, filter, formulir, widget. |
+| 4 | Hilangkan strip 7 hari di Beranda | Beranda: kegiatan berikutnya, Terlewat, Hari ini, Besok (bisa dilipat), Tambah pengingat. |
+| 5 | Arti "Seharian" | Diganti "Tanpa jam" (kegiatan tanpa jam; tidak membunyikan pengingat). |
+| 6 | 1000 perintah uji | 100 asli + variasi sistematis (`lib/domain/ai/gate_variations.dart`) = 1042. Pola saja: 848/848 kasus lengkap benar, 0 tebakan dari 194 kasus kurang informasi. Pengenal pola kini memahami `bsk`, `jm`, `pkl`, `19:00`, dan jam dua digit bermenit (`07.30`) sebagai format 24 jam. Panel HP: contoh tetap 200. Templat `docs/template/contoh_kalimat.xlsx` dan Alat pengembang → Ekspor kalimat chat. |
+
+Catatan jujur: variasi disusun pembuat pengenal pola, jadi bukan uji independen; kalimat asli pengguna akan menjadi kelompok uji tersendiri. Keterbatasan alarm: tugas latar tidak bisa memasang alarm native (dipasang saat aplikasi dibuka, horizon 30 hari); setelah "Paksa berhenti" semua alarm mati sampai RITME dibuka.
+
 ## Belum dikerjakan di Tahap D
 
 - Mengubah judul/kategori lewat chat (ubah jadwal saja; judul lewat "Ubah" di kartu atau formulir).

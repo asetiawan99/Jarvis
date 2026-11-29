@@ -175,4 +175,21 @@ void main() {
     expect(chat.messages.last.text, contains('Tidak ada yang berubah'));
     expect(await agenda(), hasLength(1));
   });
+
+  test('ekspor kalimat chat: hanya kalimat pengguna, satu per baris', () async {
+    await say('besok jam 7 pagi rapat koordinasi');
+    await say('apa saja agendaku besok?');
+    final out = chat.exportUserSentences().split('\n');
+    expect(out, [
+      'besok jam 7 pagi rapat koordinasi',
+      'apa saja agendaku besok?',
+    ]);
+  });
+
+  test('kategori dan jenis pengingat dari kata kunci', () async {
+    await say('ingatkan rakor besok jam 7 pagi');
+    final draft = lastDraft();
+    expect(draft.spec.category, Category.rapatKoordinasi);
+    expect(draft.spec.alert, AlertType.alarm);
+  });
 }
