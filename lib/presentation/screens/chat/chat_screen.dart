@@ -23,6 +23,16 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // AI lokal: muat dan panaskan model aktif selagi pengguna mengetik.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(AppScope.of(context).localAi?.prepare());
+    });
+  }
+
   final _input = TextEditingController();
   final _scroll = ScrollController();
 
@@ -70,7 +80,12 @@ class _ChatScreenState extends State<ChatScreen> {
     final chat = AppScope.of(context).chat;
     final ok = await chat.saveDraft(draft.id);
     if (!mounted) return;
-    showStatus(context, ok ? 'Tersimpan di agenda.' : 'Gagal menyimpan.');
+    showStatus(
+      context,
+      ok
+          ? (draft.isCreate ? 'Tersimpan di agenda.' : 'Sudah dijalankan.')
+          : 'Tidak ada yang berubah.',
+    );
     _scrollToEnd();
     if (ok) await ReminderFeedback.maybeAskPermission(context);
   }
@@ -106,15 +121,34 @@ class _ChatScreenState extends State<ChatScreen> {
             screen: SimScreen.chat,
             builder: (context, forceEmpty) => Column(
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: NoticeBanner(
-                    icon: Icons.science_outlined,
-                    background: AppColors.warningSoft,
-                    foreground: AppColors.warning,
-                    message:
-                        'Pengenal pola sederhana, belum memakai model AI lokal '
-                        '(Tahap D). Draf selalu ditampilkan sebelum disimpan.',
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: ListenableBuilder(
+                    listenable: services.localAi ?? ValueNotifier(0),
+                    builder: (context, _) {
+                      final model = services.localAi?.modelUsable ?? false
+                          ? services.localAi!.activeModel
+                          : null;
+                      return NoticeBanner(
+                        key: const Key('chat-mode-banner'),
+                        icon: model == null
+                            ? Icons.rule
+                            : Icons.memory_outlined,
+                        background: model == null
+                            ? AppColors.warningSoft
+                            : AppColors.primarySoft,
+                        foreground: model == null
+                            ? AppColors.warning
+                            : AppColors.primaryDeep,
+                        message: model == null
+                            ? 'Pemahaman pola dan formulir (model AI lokal '
+                                  'belum aktif). Draf selalu ditampilkan '
+                                  'sebelum disimpan.'
+                            : 'AI lokal: ${model.name}, di HP tanpa internet. '
+                                  'Usulan selalu tampil sebagai draf dulu.',
+                        onTap: () => AppRoutes.openLocalModel(context),
+                      );
+                    },
                   ),
                 ),
                 Expanded(
@@ -254,6 +288,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 onEdit: () => _editDraft(draft),
                 onSave: () => _saveDraft(draft),
                 onCancel: () => chat.cancelDraft(draft.id),
+                onScope: (v) => chat.setDraftScope(draft.id, v),
               ),
             ],
             if (m.offerForm) ...[

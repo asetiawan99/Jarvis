@@ -63,7 +63,7 @@ class EmptyView extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: const BoxDecoration(
-              color: AppColors.lavender,
+              color: AppColors.primarySoft,
               shape: BoxShape.circle,
             ),
             child: Icon(icon, color: AppColors.primaryDeep, size: 28),

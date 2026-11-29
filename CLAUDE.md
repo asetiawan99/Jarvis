@@ -1,4 +1,4 @@
-# Jarvis — Pengingat Pribadi (Android, Flutter, offline)
+# RITME — Reminder Tanggal dan Manajemen Event (Android, Flutter, offline)
 
 Komunikasi dengan pemilik produk (Andi) memakai bahasa Indonesia.
 
@@ -8,6 +8,7 @@ Komunikasi dengan pemilik produk (Andi) memakai bahasa Indonesia.
 - Rencana kerja Tahap A: `docs/RENCANA_TAHAP_A.md`
 - Rencana kerja Tahap B (paket, SDK, format cadangan): `docs/RENCANA_TAHAP_B.md`
 - Rencana kerja Tahap C (impor): `docs/RENCANA_TAHAP_C.md`
+- Rencana kerja Tahap D (asisten lokal): `docs/RENCANA_TAHAP_D.md`
 
 Urutan acuan (PRD §20): keputusan eksplisit terbaru pengguna → PRD → spesifikasi perilaku/komponen → mockup → data contoh. Jika mockup berbeda dengan aturan tertulis, ikuti PRD.
 
@@ -25,13 +26,15 @@ Urutan acuan (PRD §20): keputusan eksplisit terbaru pengguna → PRD → spesif
 - Jalur desain: langsung Flutter dari PRD + mockup (tanpa Figma).
 - Tahap A (UI/UX) selesai dan disetujui pengguna (28 Nov 2026).
 - Tahap B selesai; PR #1 dan #2 di-merge ke `main` atas permintaan pengguna (28 Nov 2026).
-- Tahap saat ini: Tahap C (impor), dibagi C-1 (XLSX, CSV, ICS) dan C-2 (PDF, foto/OCR). OCR C-2: ML Kit tidak lolos cek privasi (telemetri tanpa opt-out), jadi dipakai Tesseract lokal (tessdata_fast `ind`+`eng` di aset). Tanpa backend, akun, API AI, atau model besar.
+- Tahap D (asisten lokal) berjalan di branch `claude/tahap-d` (dari Tahap C; PR #3 belum di-merge). AI Lokal: llamadart 0.23.0 (llama.cpp, MIT, backend CPU saja via `hooks.user_defines`), katalog Qwen3-0.6B (rekomendasi A26) / 1.7B / 4B-Instruct-2507 (eksperimental) di `lib/domain/ai/model_catalog.dart`, unduh di aplikasi atas tindakan pengguna. Keputusan pengguna 29 Nov 2026: izin `INTERNET` ditambahkan HANYA untuk unduhan model; agenda/chat/OCR tetap tidak mengirim data.
+- Tahap C (impor), dibagi C-1 (XLSX, CSV, ICS) dan C-2 (PDF, foto/OCR). OCR C-2: ML Kit tidak lolos cek privasi (telemetri tanpa opt-out), jadi dipakai Tesseract lokal (tessdata_fast `ind`+`eng` di aset). Tanpa backend, akun, atau API AI; model besar tidak dibundel di APK (diunduh pengguna di AI Lokal).
 - **Build APK untuk uji HP dilakukan setelah Tahap D saja** (keputusan pengguna 29 Nov 2026). C-1, C-2, dan D diuji di Galaxy A26 bersama setelah Tahap D; sampai saat itu verifikasi lewat test dan emulator.
 - File roster/jadwal asli pengguna tidak boleh di-commit; test memakai file contoh fiktif (`tool/make_import_fixtures.py`, `tool/make_pdf_image_fixtures.dart`). Hasil olahan file pribadi disimpan di `E:\Project\Jarvis\sampel-pribadi\` (diabaikan lewat `.git/info/exclude`).
 - Impor mendukung kalender bulanan (kalender pendidikan); template jadwal siap-impor ada di `docs/template/` (`tool/make_template.py`).
 - Widget layar utama Android: tahap kecil **setelah** Tahap B (keputusan pengguna 28 Nov 2026).
 - Pengujian: coba via Docker dulu, lalu build APK. Uji di HP Samsung Galaxy A26 dilakukan pengguna; jangan mengklaim sudah diuji di HP jika hanya emulator/container.
-- Application ID: `com.antech.jarvis` (diputuskan 28 Nov 2026). Nama tampil: "Pengingat Pribadi". Jangan ganti ID tanpa keputusan pengguna (mengganti ID = uninstall, data lokal hilang).
+- Application ID: `com.antech.ritme` (keputusan pengguna 29 Nov 2026; sebelumnya `com.antech.jarvis`). Nama tampil: "RITME". Logo: paket Poros (`docs/brand/`), palet hijau tua #144B45 + ivory #F6F5F0. Jangan ganti ID tanpa keputusan pengguna (mengganti ID = aplikasi baru, data lokal tidak ikut).
+- Distribusi: sideload; nama paket didaftarkan pemilik produk di Android Developer Console dengan SHA-256 kunci rilis. Build rilis wajib `android/key.properties` (tidak di-commit); tanpa kunci, build rilis sengaja gagal. Lihat `docs/RILIS.md`.
 - Flutter dikunci ke 3.47.4 stable / Dart 3.13.3 (versi di laptop Lenovo LOQ 15IAX9 milik pengguna). pubspec: `sdk: ^3.13.3`.
 - Rilis final: nama paket `com.antech.jarvis` didaftarkan di akun Android Developer milik pengguna. Login dan pengiriman formulir dilakukan pengguna sendiri; Claude menyiapkan APK rilis bertanda tangan (kunci rilis, bukan kunci debug) dan memandu langkahnya. Kunci rilis wajib disimpan aman dan tidak di-commit.
 - Android SDK (Tahap B): minSdk 26, targetSdk 36, compileSdk 37 (diwajibkan flutter_local_notifications 23). Distribusi sideload: izin `SCHEDULE_EXACT_ALARM` diaktifkan pengguna, bukan `USE_EXACT_ALARM`.

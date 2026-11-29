@@ -54,7 +54,7 @@ abstract final class ReminderFeedback {
         icon: const Icon(Icons.notifications_active_outlined),
         title: const Text('Izinkan notifikasi?'),
         content: const Text(
-          'Pengingat Pribadi memakai notifikasi untuk mengingatkan kegiatan '
+          'RITME memakai notifikasi untuk mengingatkan kegiatan '
           'tepat waktu. Tanpa izin ini, kegiatan tetap tersimpan dan agenda '
           'tetap bisa dipakai, tetapi pengingat tidak tampil.\n\n'
           'Isi kegiatan disembunyikan di layar kunci.',

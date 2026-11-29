@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ritme_green">#144B45</color>
+    <color name="ritme_text">#1A2422</color>
+    <color name="ritme_muted">#56605D</color>
+    <color name="ritme_highlight">#CCE3D9</color>
+    <string name="widget_agenda_label">RITME · Berikutnya</string>
+    <string name="widget_agenda_description">Kegiatan terdekat dan berikutnya hari ini</string>
+</resources>

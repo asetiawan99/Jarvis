@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../domain/agenda_repository.dart';
+import '../domain/ai/local_ai_ports.dart';
+import '../domain/ai/assistant_gate.dart';
+import '../domain/ai/model_command.dart';
+import '../domain/chat_actions.dart';
 import '../domain/chat_interpreter.dart';
 import '../domain/chat_models.dart';
 import '../domain/clock.dart';
@@ -25,8 +29,22 @@ abstract interface class ChatStore {
   Future<void> save(ChatTranscript transcript);
 }
 
-/// Alur chat (pengenal pola sederhana, BELUM model AI — Tahap D):
-/// pesan → pengenal pola → klarifikasi → draf → konfirmasi Simpan → repository.
+/// Model lokal untuk chat (Pengaturan → AI Lokal). Hanya MENGUSULKAN
+/// keluaran terstruktur; aplikasi memvalidasi dan pengguna mengonfirmasi.
+abstract interface class ChatModel {
+  /// Ada model aktif yang boleh dicoba (gagal tetap jatuh ke pola/formulir).
+  bool get available;
+
+  /// Usulan terstruktur, atau null bila keluaran model tidak sah.
+  /// Melempar [TimeoutException] (20 detik) atau [InferenceCancelled].
+  Future<ModelCommand?> propose(String text);
+
+  void cancel();
+}
+
+/// Alur chat (PRD §11): pesan → pengenal pola → model lokal bila pola tidak
+/// paham dan model tersedia → validasi → klarifikasi → draf → konfirmasi
+/// Simpan → repository.
 ///
 /// Status yang ditampilkan selalu faktual: "Tersimpan" hanya setelah
 /// repository berhasil menyimpan (PRD §4, §11).
@@ -36,9 +54,17 @@ class ChatController extends ChangeNotifier {
     required this.repository,
     this.processingDelay = const Duration(milliseconds: 500),
     this.store,
+    this.model,
   }) {
     _greet();
   }
+
+  /// Null = tanpa model lokal (pemahaman pola dan formulir saja).
+  final ChatModel? model;
+  bool _modelBusy = false;
+
+  /// Sedang menunggu model lokal.
+  bool get modelBusy => _modelBusy;
 
   final Clock clock;
   final AgendaRepository repository;
@@ -56,6 +82,7 @@ class ChatController extends ChangeNotifier {
   final Map<String, ActionDraft> _drafts = {};
   final Set<String> _saving = {};
   Interpretation? _pending;
+  bool _pendingFromModel = false;
   Timer? _timer;
   int _seq = 0;
 
@@ -63,7 +90,7 @@ class ChatController extends ChangeNotifier {
 
   ActionDraft? draft(String id) => _drafts[id];
 
-  bool get isProcessing => _timer?.isActive ?? false;
+  bool get isProcessing => (_timer?.isActive ?? false) || _modelBusy;
 
   bool isSaving(String draftId) => _saving.contains(draftId);
 
@@ -199,6 +226,13 @@ class ChatController extends ChangeNotifier {
     'status': d.status.name,
     'savedOccurrenceId': d.savedOccurrenceId,
     'spec': SpecJson.encode(d.spec),
+    'action': d.action?.name,
+    'targetId': d.targetId,
+    'previous': d.previous == null ? null : SpecJson.encode(d.previous!),
+    'snoozeUntil': d.snoozeUntil == null ? null : localKey(d.snoozeUntil!),
+    'scope': d.scope.name,
+    'recurring': d.recurring,
+    'seriesCount': d.seriesCount,
   };
 
   static ActionDraft _decodeDraft(Map<String, Object?> j) => ActionDraft(
@@ -206,6 +240,21 @@ class ChatController extends ChangeNotifier {
     status: DraftStatus.values.byName(j['status']! as String),
     savedOccurrenceId: j['savedOccurrenceId'] as String?,
     spec: SpecJson.decode((j['spec']! as Map).cast<String, Object?>()),
+    action: j['action'] == null
+        ? null
+        : ActionKind.values.byName(j['action']! as String),
+    targetId: j['targetId'] as String?,
+    previous: j['previous'] == null
+        ? null
+        : SpecJson.decode((j['previous']! as Map).cast<String, Object?>()),
+    snoozeUntil: j['snoozeUntil'] == null
+        ? null
+        : parseLocalKey(j['snoozeUntil']! as String),
+    scope: j['scope'] == null
+        ? EditScope.thisOccurrence
+        : EditScope.values.byName(j['scope']! as String),
+    recurring: j['recurring'] == true,
+    seriesCount: (j['seriesCount'] as int?) ?? 0,
   );
 
   void send(String text) {
@@ -222,6 +271,11 @@ class ChatController extends ChangeNotifier {
   /// Membatalkan proses yang sedang berjalan (PRD §7 UI-02).
   void cancelProcessing() {
     if (!isProcessing) return;
+    if (_modelBusy) {
+      // Pesan "dibatalkan" ditulis saat model berhenti.
+      model?.cancel();
+      return;
+    }
     _timer?.cancel();
     _timer = null;
     _add(ChatRole.assistant, 'Proses dibatalkan.');
@@ -238,9 +292,296 @@ class ChatController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ------------------------------------------------------ konteks singkat
+
+  /// Kegiatan yang terakhir dibicarakan ("yang tadi", "itu") — PRD §11.
+  String? _lastRef;
+
+  /// Pilihan bila lebih dari satu kegiatan cocok: label → occurrence.
+  Map<String, String>? _choices;
+  ActionRequest? _choiceRequest;
+
+  /// Ubah jadwal yang menunggu jawaban ("jam 8 pagi atau malam?").
+  ActionRequest? _pendingAction;
+  String? _pendingActionTarget;
+
+  /// Kegiatan aktif di sekitar hari ini sebagai calon target tindakan.
+  Future<List<Occurrence>> _candidates() async {
+    final today = dateOnly(clock.now());
+    return repository.occurrencesBetween(
+      today.subtract(const Duration(days: 2)),
+      today.add(const Duration(days: 60)),
+    );
+  }
+
+  String _choiceLabel(Occurrence o) =>
+      '${o.title} · ${IdFormat.shortDate(o.start)}'
+      '${o.allDay ? '' : ' ${IdFormat.time(o.start)}'}';
+
+  Future<bool> _handleAction(ActionRequest r, String text) async {
+    final now = clock.now();
+    final all = await _candidates();
+    List<Occurrence> hits;
+    final last = _lastRef;
+    if (r.refersBack && r.query.isEmpty && last != null) {
+      final o = await repository.occurrence(last);
+      hits = o != null && o.isActive ? [o] : const [];
+    } else {
+      hits = matchTargets(r, all, now);
+    }
+    if (hits.isEmpty) {
+      _add(
+        ChatRole.assistant,
+        r.query.isEmpty
+            ? 'Kegiatan yang mana? Sebutkan namanya, misalnya '
+                  '"${r.kind == ActionKind.done ? 'tandai rapat selesai' : 'batalkan rapat besok'}".'
+            : 'Tidak ada kegiatan aktif yang cocok dengan "${r.query}".',
+      );
+      notifyListeners();
+      return true;
+    }
+    if (hits.length > 1 && !(r.refersBack && r.query.isEmpty)) {
+      final top = hits.take(4).toList();
+      _choices = {for (final o in top) _choiceLabel(o): o.id};
+      _choiceRequest = r;
+      _add(
+        ChatRole.assistant,
+        'Ada ${hits.length} kegiatan yang cocok. Yang mana?',
+        quickReplies: _choices!.keys.toList(),
+      );
+      notifyListeners();
+      return true;
+    }
+    if (hits.length > 1) {
+      // "yang tadi" tanpa konteks: tanyakan juga.
+      final top = hits.take(4).toList();
+      _choices = {for (final o in top) _choiceLabel(o): o.id};
+      _choiceRequest = r;
+      _add(
+        ChatRole.assistant,
+        'Kegiatan yang mana?',
+        quickReplies: _choices!.keys.toList(),
+      );
+      notifyListeners();
+      return true;
+    }
+    await _proposeAction(r, hits.single, now);
+    return true;
+  }
+
+  Future<void> _proposeAction(
+    ActionRequest r,
+    Occurrence target,
+    DateTime now,
+  ) async {
+    _lastRef = target.id;
+    final recurring = target.isRecurring;
+    var seriesCount = 0;
+    if (recurring &&
+        (r.kind == ActionKind.delete || r.kind == ActionKind.edit)) {
+      final future = await repository.occurrencesBetween(
+        dateOnly(now),
+        dateOnly(now).add(const Duration(days: 366)),
+      );
+      seriesCount = future
+          .where((o) => o.eventId == target.eventId && o.isActive)
+          .length;
+    }
+    switch (r.kind) {
+      case ActionKind.edit:
+        if (r.newDate == null && r.newHour == null) {
+          _pendingAction = r;
+          _pendingActionTarget = target.id;
+          _add(
+            ChatRole.assistant,
+            'Mau diubah ke kapan? Misalnya "besok jam 9 pagi" atau '
+            '"jam 15.00".',
+          );
+          notifyListeners();
+          return;
+        }
+        final spec = rescheduled(target.details, r);
+        if (spec == null) {
+          _pendingAction = r;
+          _pendingActionTarget = target.id;
+          final h = r.newHour!;
+          String hh(int x) =>
+              '${x.toString().padLeft(2, '0')}.${r.newMinute.toString().padLeft(2, '0')}';
+          _add(
+            ChatRole.assistant,
+            'Jam $h pagi atau malam?',
+            quickReplies: [
+              'Pagi (${hh(h == 12 ? 0 : h)})',
+              h == 12 ? 'Siang (${hh(12)})' : 'Malam (${hh(h + 12)})',
+            ],
+          );
+          notifyListeners();
+          return;
+        }
+        _addActionDraft(
+          ActionDraft(
+            id: 'd${_seq++}',
+            spec: spec,
+            action: ActionKind.edit,
+            targetId: target.id,
+            previous: target.details,
+            recurring: recurring,
+            seriesCount: seriesCount,
+          ),
+        );
+      case ActionKind.delete:
+        _addActionDraft(
+          ActionDraft(
+            id: 'd${_seq++}',
+            spec: target.details,
+            action: ActionKind.delete,
+            targetId: target.id,
+            recurring: recurring,
+            seriesCount: seriesCount,
+          ),
+        );
+      case ActionKind.done:
+        _addActionDraft(
+          ActionDraft(
+            id: 'd${_seq++}',
+            spec: target.details,
+            action: ActionKind.done,
+            targetId: target.id,
+            recurring: recurring,
+          ),
+        );
+      case ActionKind.snooze:
+        final base = now.isAfter(target.start) ? now : target.start;
+        final until =
+            (target.details.reminder == ReminderOption.none || target.allDay)
+            ? now.add(r.snooze!)
+            : (now.isBefore(target.reminderAt ?? base)
+                  ? (target.reminderAt ?? base).add(r.snooze!)
+                  : now.add(r.snooze!));
+        _addActionDraft(
+          ActionDraft(
+            id: 'd${_seq++}',
+            spec: target.details,
+            action: ActionKind.snooze,
+            targetId: target.id,
+            snoozeUntil: until,
+            recurring: recurring,
+          ),
+        );
+    }
+  }
+
+  void _addActionDraft(ActionDraft d) {
+    _drafts[d.id] = d;
+    _add(
+      ChatRole.assistant,
+      '${d.action!.label}: periksa dulu, lalu tekan Jalankan.',
+      draftId: d.id,
+    );
+    notifyListeners();
+  }
+
+  /// Mengganti cakupan (kemunculan ini/rangkaian) draf ubah/batal.
+  void setDraftScope(String draftId, EditScope scope) {
+    final d = _drafts[draftId];
+    if (d == null || d.status != DraftStatus.pending) return;
+    _drafts[draftId] = d.copyWith(scope: scope);
+    notifyListeners();
+  }
+
+  Future<bool> _continueAction(String text) async {
+    // Jawaban pilihan kegiatan.
+    final choices = _choices;
+    if (choices != null) {
+      final id = choices[text];
+      final r = _choiceRequest;
+      _choices = null;
+      _choiceRequest = null;
+      if (id != null && r != null) {
+        final o = await repository.occurrence(id);
+        if (o != null) {
+          await _proposeAction(r, o, clock.now());
+          return true;
+        }
+      }
+    }
+    // Jawaban waktu untuk "ubah".
+    final r = _pendingAction;
+    final targetId = _pendingActionTarget;
+    if (r != null && targetId != null) {
+      _pendingAction = null;
+      _pendingActionTarget = null;
+      final answer = interpret(text, clock.now());
+      if (answer.date == null && answer.hour == null && answer.period == null) {
+        return false;
+      }
+      final next = ActionRequest(
+        kind: r.kind,
+        query: r.query,
+        newDate: answer.date ?? r.newDate,
+        newHour: answer.hour ?? r.newHour,
+        newMinute: answer.hour != null ? answer.minute : r.newMinute,
+        newPeriod: answer.period ?? r.newPeriod,
+      );
+      final o = await repository.occurrence(targetId);
+      if (o != null) {
+        await _proposeAction(next, o, clock.now());
+        return true;
+      }
+    }
+    return false;
+  }
+
   Future<void> _respond(String text) async {
     final now = clock.now();
-    final parsed = interpret(text, now);
+    if (await _continueAction(text)) return;
+    final action = _pending == null ? parseAction(text, now) : null;
+    if (action != null) {
+      await _handleAction(action, text);
+      return;
+    }
+    var parsed = interpret(text, now);
+    var fromModel = false;
+    final m = model;
+    if (_pending == null &&
+        m != null &&
+        m.available &&
+        !patternConfident(text, parsed)) {
+      _modelBusy = true;
+      notifyListeners();
+      try {
+        final cmd = await m.propose(text);
+        final viaModel = cmd?.toAction(text, clock.now());
+        if (viaModel != null) {
+          _modelBusy = false;
+          notifyListeners();
+          await _handleAction(viaModel, text);
+          return;
+        }
+        if (cmd != null) {
+          final mi = cmd.toInterpretation(text, clock.now());
+          final chosen = chooseInterpretation(parsed, mi);
+          fromModel = identical(chosen, mi) && mi.intent != ChatIntent.unknown;
+          parsed = chosen;
+        }
+      } on TimeoutException {
+        _add(
+          ChatRole.assistant,
+          'Model lokal belum menjawab dalam 20 detik, jadi dihentikan. Isi '
+          'lewat formulir, atau tulis kalimat yang lebih singkat.',
+          offerForm: true,
+        );
+        return;
+      } on InferenceCancelled {
+        _add(ChatRole.assistant, 'Proses dibatalkan.');
+        return;
+      } on Object {
+        // Model tidak bisa dipakai saat ini: tetap ke pola/formulir.
+      } finally {
+        _modelBusy = false;
+        notifyListeners();
+      }
+    }
 
     if (parsed.intent == ChatIntent.query) {
       await _answerQuery(parsed.date!);
@@ -250,8 +591,11 @@ class ChatController extends ChangeNotifier {
     if (parsed.intent == ChatIntent.unknown && _pending == null) {
       _add(
         ChatRole.assistant,
-        'Maaf, asisten ini baru memahami pembuatan pengingat dan melihat '
-        'agenda. Coba sebutkan kegiatan, tanggal, dan jam, atau pakai formulir.',
+        'Maaf, belum paham. Aku bisa membuat pengingat, melihat agenda, '
+        'serta mengubah, membatalkan, menandai selesai, atau menunda '
+        'kegiatan. Coba sebutkan kegiatan, tanggal, dan jam, atau pakai '
+        'formulir.${m != null && !m.available ? ' Model lokal belum aktif '
+                  '(Pengaturan → AI Lokal).' : ''}',
         offerForm: true,
       );
       notifyListeners();
@@ -264,6 +608,7 @@ class ChatController extends ChangeNotifier {
     final question = merged.nextQuestion();
     if (question != null) {
       _pending = merged;
+      _pendingFromModel = _pendingFromModel || fromModel;
       _add(
         ChatRole.assistant,
         question.question,
@@ -279,9 +624,12 @@ class ChatController extends ChangeNotifier {
     _drafts[draft.id] = draft;
     _add(
       ChatRole.assistant,
-      'Periksa pengingat ini dulu, ya.',
+      fromModel || _pendingFromModel
+          ? 'Usulan dari model lokal. Periksa dulu sebelum menyimpan, ya.'
+          : 'Periksa pengingat ini dulu, ya.',
       draftId: draft.id,
     );
+    _pendingFromModel = false;
     notifyListeners();
   }
 
@@ -292,6 +640,7 @@ class ChatController extends ChangeNotifier {
       DateTime(day.year, day.month, day.day + 1),
     );
     final label = IdFormat.relativeDay(day, clock.now());
+    if (items.length == 1) _lastRef = items.single.id;
     _add(
       ChatRole.assistant,
       items.isEmpty
@@ -317,7 +666,9 @@ class ChatController extends ChangeNotifier {
     if (!_saving.add(draftId)) return false;
     notifyListeners();
     try {
+      if (!d.isCreate) return await _applyAction(d);
       final created = await repository.createEvent(d.spec);
+      _lastRef = created.id;
       _drafts[draftId] = d.copyWith(
         status: DraftStatus.saved,
         savedOccurrenceId: created.id,
@@ -339,6 +690,46 @@ class ChatController extends ChangeNotifier {
     }
   }
 
+  Future<bool> _applyAction(ActionDraft d) async {
+    final id = d.targetId!;
+    final current = await repository.occurrence(id);
+    if (current == null || !current.isActive) {
+      _add(
+        ChatRole.assistant,
+        'Kegiatan itu sudah tidak aktif (selesai atau dibatalkan). Tidak ada '
+        'yang berubah.',
+      );
+      _drafts[d.id] = d.copyWith(status: DraftStatus.cancelled);
+      return false;
+    }
+    final String done;
+    switch (d.action!) {
+      case ActionKind.edit:
+        await repository.updateEvent(id, d.spec, d.scope);
+        done =
+            'Jadwal diubah: ${d.spec.title}, ${IdFormat.fullDate(d.spec.start)}'
+            '${d.spec.allDay ? '' : ' ${IdFormat.time(d.spec.start)}'}'
+            '${d.recurring ? ' (${d.scope.label.toLowerCase()})' : ''}.';
+      case ActionKind.delete:
+        final n = await repository.deleteEvent(id, d.scope);
+        done =
+            'Dibatalkan: ${d.spec.title}'
+            '${n > 1 ? ' ($n kemunculan)' : ''}. Pengingatnya ikut dihapus.';
+      case ActionKind.done:
+        await repository.markDone(id);
+        done = 'Ditandai selesai: ${d.spec.title}.';
+      case ActionKind.snooze:
+        await repository.snooze(id, d.snoozeUntil!);
+        done =
+            'Pengingat ${d.spec.title} ditunda sampai '
+            '${IdFormat.time(d.snoozeUntil!)}.';
+    }
+    _lastRef = id;
+    _drafts[d.id] = d.copyWith(status: DraftStatus.applied);
+    _add(ChatRole.assistant, done);
+    return true;
+  }
+
   String _reminderNote(Occurrence o) {
     if (repository.isSampleData) return 'Ini data contoh di memori.';
     if (o.allDay || o.details.reminder == ReminderOption.none) {
@@ -351,7 +742,12 @@ class ChatController extends ChangeNotifier {
     final d = _drafts[draftId];
     if (d == null || d.status != DraftStatus.pending) return;
     _drafts[draftId] = d.copyWith(status: DraftStatus.cancelled);
-    _add(ChatRole.assistant, 'Draf dibatalkan. Tidak ada yang disimpan.');
+    _add(
+      ChatRole.assistant,
+      d.isCreate
+          ? 'Draf dibatalkan. Tidak ada yang disimpan.'
+          : 'Tindakan tidak dijalankan. Tidak ada yang berubah.',
+    );
     notifyListeners();
   }
 
@@ -362,6 +758,11 @@ class ChatController extends ChangeNotifier {
     _messages.clear();
     _drafts.clear();
     _pending = null;
+    _lastRef = null;
+    _choices = null;
+    _choiceRequest = null;
+    _pendingAction = null;
+    _pendingActionTarget = null;
     _greet();
     notifyListeners();
   }

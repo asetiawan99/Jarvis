@@ -1,6 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
-/// Skema SQLite Pengingat Pribadi (PRD §15). SQLite adalah sumber utama data.
+/// Skema SQLite RITME (PRD §15). SQLite adalah sumber utama data.
 ///
 /// Waktu kegiatan disimpan sebagai **jam lokal** (`yyyy-MM-ddTHH:mm:ss`) agar
 /// jam kegiatan tetap sama saat zona HP berubah (PRD §8). Waktu pemicu

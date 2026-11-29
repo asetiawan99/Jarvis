@@ -21,7 +21,7 @@ class ChatBubble extends StatelessWidget {
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: isUser ? AppColors.lavender : AppColors.surface,
+        color: isUser ? AppColors.primarySoft : AppColors.surface,
         borderRadius: BorderRadius.only(
           topLeft: const Radius.circular(20),
           topRight: const Radius.circular(20),
@@ -60,7 +60,7 @@ class _AssistantAvatar extends StatelessWidget {
       width: 40,
       height: 40,
       decoration: const BoxDecoration(
-        color: AppColors.lavender,
+        color: AppColors.primarySoft,
         shape: BoxShape.circle,
       ),
       child: const Icon(Icons.smart_toy_outlined, color: AppColors.primaryDeep),
@@ -77,8 +77,12 @@ class ActionDraftCard extends StatelessWidget {
     required this.onEdit,
     required this.onSave,
     required this.onCancel,
+    this.onScope,
     super.key,
   });
+
+  /// Ubah/batalkan kegiatan berulang: pilih kemunculan ini atau rangkaian.
+  final ValueChanged<EditScope>? onScope;
 
   final ActionDraft draft;
   final DateTime now;
@@ -95,11 +99,11 @@ class ActionDraftCard extends StatelessWidget {
     final past = spec.start.isBefore(now);
     final (badgeBg, badgeFg, badgeIcon) = switch (draft.status) {
       DraftStatus.pending => (
-        AppColors.lavender,
+        AppColors.primarySoft,
         AppColors.primaryDeep,
         Icons.description_outlined,
       ),
-      DraftStatus.saved => (
+      DraftStatus.saved || DraftStatus.applied => (
         AppColors.successSoft,
         AppColors.success,
         Icons.check_circle_outline,
@@ -117,7 +121,7 @@ class ActionDraftCard extends StatelessWidget {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.cardLarge),
         border: Border.all(
-          color: pending ? AppColors.lavender : AppColors.outline,
+          color: pending ? AppColors.primarySoft : AppColors.outline,
           width: 2,
         ),
       ),
@@ -127,7 +131,9 @@ class ActionDraftCard extends StatelessWidget {
           Semantics(
             liveRegion: true,
             child: InfoPill(
-              label: draft.status.label,
+              label: draft.isCreate || !pending
+                  ? draft.status.label
+                  : '${draft.action!.label} · belum dijalankan',
               icon: badgeIcon,
               background: badgeBg,
               foreground: badgeFg,
@@ -153,10 +159,60 @@ class ActionDraftCard extends StatelessWidget {
             spec.category.label,
           ),
           _line(context, Icons.notifications_none, spec.reminder.label),
-          if (past && pending) ...[
+          if (draft.previous case final prev?) ...[
+            const SizedBox(height: AppSpacing.xs),
+            _line(
+              context,
+              Icons.history,
+              'Sebelumnya: ${IdFormat.fullDate(prev.start)}'
+              '${prev.allDay ? '' : ' ${IdFormat.time(prev.start)}'}',
+            ),
+          ],
+          if (draft.snoozeUntil case final until?)
+            _line(
+              context,
+              Icons.snooze,
+              'Pengingat ditunda sampai ${IdFormat.time(until)}',
+            ),
+          if (draft.recurring &&
+              (draft.action == ActionKind.edit ||
+                  draft.action == ActionKind.delete)) ...[
+            const SizedBox(height: AppSpacing.sm),
+            if (pending && onScope != null)
+              SegmentedButton<EditScope>(
+                key: Key('draft-scope-${draft.id}'),
+                segments: [
+                  const ButtonSegment(
+                    value: EditScope.thisOccurrence,
+                    label: Text('Kemunculan ini'),
+                  ),
+                  ButtonSegment(
+                    value: EditScope.wholeSeries,
+                    label: Text(
+                      'Rangkaian'
+                      '${draft.seriesCount > 0 ? ' (${draft.seriesCount})' : ''}',
+                    ),
+                  ),
+                ],
+                selected: {draft.scope},
+                onSelectionChanged: (v) => onScope!(v.first),
+              )
+            else
+              _line(context, Icons.repeat, draft.scope.label),
+          ],
+          if (draft.isCreate && past && pending) ...[
             const SizedBox(height: AppSpacing.sm),
             const InfoPill(
               label: 'Waktu sudah lewat: disimpan sebagai terlewat tanpa alarm',
+              icon: Icons.history,
+              background: AppColors.dangerSoft,
+              foreground: AppColors.danger,
+            ),
+          ],
+          if (draft.action == ActionKind.edit && past && pending) ...[
+            const SizedBox(height: AppSpacing.sm),
+            const InfoPill(
+              label: 'Jadwal baru sudah lewat: tidak ada alarm',
               icon: Icons.history,
               background: AppColors.dangerSoft,
               foreground: AppColors.danger,
@@ -166,14 +222,16 @@ class ActionDraftCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.lg),
             Row(
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    key: Key('draft-edit-${draft.id}'),
-                    onPressed: saving ? null : onEdit,
-                    child: const Text('Ubah'),
+                if (draft.isCreate || draft.action == ActionKind.edit) ...[
+                  Expanded(
+                    child: OutlinedButton(
+                      key: Key('draft-edit-${draft.id}'),
+                      onPressed: saving ? null : onEdit,
+                      child: const Text('Ubah'),
+                    ),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.md),
+                  const SizedBox(width: AppSpacing.md),
+                ],
                 Expanded(
                   child: FilledButton(
                     key: Key('draft-save-${draft.id}'),
@@ -187,7 +245,7 @@ class ActionDraftCard extends StatelessWidget {
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Simpan'),
+                        : Text(draft.isCreate ? 'Simpan' : 'Jalankan'),
                   ),
                 ),
               ],
@@ -196,7 +254,7 @@ class ActionDraftCard extends StatelessWidget {
               child: TextButton(
                 key: Key('draft-cancel-${draft.id}'),
                 onPressed: saving ? null : onCancel,
-                child: const Text('Batalkan draf'),
+                child: Text(draft.isCreate ? 'Batalkan draf' : 'Jangan'),
               ),
             ),
           ],

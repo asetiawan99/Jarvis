@@ -112,7 +112,7 @@ class StatusChip extends StatelessWidget {
     return const InfoPill(
       label: 'Aktif',
       icon: Icons.radio_button_checked,
-      background: AppColors.lavender,
+      background: AppColors.primarySoft,
       foreground: AppColors.primaryDeep,
     );
   }
@@ -130,7 +130,7 @@ class OfflineChip extends StatelessWidget {
       child: const InfoPill(
         label: 'Offline',
         icon: Icons.wifi_off_rounded,
-        background: AppColors.lavender,
+        background: AppColors.primarySoft,
         foreground: AppColors.primaryDeep,
       ),
     );

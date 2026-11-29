@@ -6,7 +6,7 @@ class DeviceSettings {
   const DeviceSettings();
 
   static const MethodChannel _channel = MethodChannel(
-    'com.antech.jarvis/device',
+    'com.antech.ritme/device',
   );
 
   Future<bool> _call(String method) async {

@@ -38,7 +38,9 @@ class LocalNotificationsGateway implements NotificationGateway {
     await _refreshLocation();
     await _plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings(
+          '@drawable/ic_ritme_notification',
+        ),
       ),
       onDidReceiveNotificationResponse: onResponse,
     );

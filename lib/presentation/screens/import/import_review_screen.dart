@@ -316,7 +316,7 @@ class _CandidateTile extends StatelessWidget {
     final c = candidate;
     final text = Theme.of(context).textTheme;
     final (bg, fg) = switch (c.status) {
-      CandidateStatus.baru => (AppColors.lavender, AppColors.primaryDeep),
+      CandidateStatus.baru => (AppColors.primarySoft, AppColors.primaryDeep),
       CandidateStatus.mungkinDuplikat => (
         AppColors.warningSoft,
         AppColors.warning,

@@ -82,7 +82,7 @@ class ImportBatchScreen extends StatelessWidget {
             else
               const InfoPill(
                 label: 'Aktif',
-                background: AppColors.lavender,
+                background: AppColors.primarySoft,
                 foreground: AppColors.primaryDeep,
               ),
           ],

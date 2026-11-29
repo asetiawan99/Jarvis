@@ -1,5 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Tahap B: pengingat offline (PRD §10). Tidak ada izin internet. -->
+    <!-- Tahap B: pengingat offline (PRD §10). -->
+    <!-- Tahap D: internet HANYA untuk mengunduh file model di Pengaturan →
+         AI Lokal atas tindakan pengguna (keputusan pengguna 29 Nov 2026).
+         Agenda, chat, dan OCR tidak mengirim data; setelah model terpasang
+         semuanya berjalan dalam mode pesawat. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Memasang ulang pengingat setelah HP dinyalakan ulang. -->
@@ -11,18 +16,19 @@
     <!-- Meminta pengecualian optimasi baterai dari layar Kesiapan. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <application
-        android:label="Pengingat Pribadi"
+        android:label="RITME"
         android:name="${applicationName}"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_ritme_launcher"
+        android:roundIcon="@mipmap/ic_ritme_launcher">
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
-            android:theme="@style/LaunchTheme"
+            android:theme="@style/Theme.Ritme.Starting"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize">
@@ -56,6 +62,22 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Widget layar utama "Berikutnya" (membaca files/widget_agenda.json). -->
+        <receiver
+            android:name=".AgendaWidget"
+            android:exported="false"
+            android:label="@string/widget_agenda_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/agenda_widget_info" />
+        </receiver>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

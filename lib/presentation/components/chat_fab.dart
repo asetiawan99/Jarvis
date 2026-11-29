@@ -211,7 +211,7 @@ class _DraggableChatButtonState extends State<DraggableChatButton> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: AppColors.lavender,
+              color: AppColors.primarySoft,
               borderRadius: BorderRadius.circular(AppRadius.pill),
             ),
             child: Text(

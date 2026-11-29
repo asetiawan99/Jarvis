@@ -2,26 +2,42 @@ import 'package:flutter/material.dart';
 
 import '../../domain/models.dart';
 
-/// Token warna UI v1.1 (PRD §5). Kontras diuji di test/theme_contrast_test.dart.
+/// Token warna RITME (logo Poros: hijau tua #144B45 dan ivory #F6F5F0).
+/// Menggantikan palet ungu mockup v1.1 atas keputusan pengguna
+/// (29 Nov 2026). Kontras diuji di test/theme_contrast_test.dart.
 abstract final class AppColors {
-  static const background = Color(0xFFF8F6F2);
+  /// Ivory logo.
+  static const background = Color(0xFFF6F5F0);
   static const surface = Color(0xFFFFFFFF);
-  static const surfaceMuted = Color(0xFFF1EEE8);
-  static const primary = Color(0xFF6B4EFF);
+  static const surfaceMuted = Color(0xFFECEBE4);
 
-  /// Ungu lebih gelap untuk teks di atas lavender (kontras ≥ 4,5:1).
-  static const primaryDeep = Color(0xFF4B33C7);
-  static const lavender = Color(0xFFEAE4FF);
-  static const warmYellow = Color(0xFFFFD66B);
-  static const text = Color(0xFF1F1D2B);
-  static const textMuted = Color(0xFF5C5868);
-  static const outline = Color(0xFFDAD5CC);
+  /// Hijau tua logo (tombol, aksen, tautan).
+  static const primary = Color(0xFF144B45);
+
+  /// Hijau lebih gelap untuk teks di atas [primarySoft].
+  static const primaryDeep = Color(0xFF0E3833);
+
+  /// Hijau muda untuk latar chip, pilihan, dan gelembung chat.
+  static const primarySoft = Color(0xFFDCEBE6);
+
+  /// Latar kartu "Kegiatan berikutnya" (hijau sage selaras logo).
+  static const highlight = Color(0xFFCCE3D9);
+
+  /// Aksen terang di atas latar gelap (aksi snackbar).
+  static const onDarkAccent = Color(0xFF9FD4C3);
+  static const text = Color(0xFF1A2422);
+  static const textMuted = Color(0xFF56605D);
+  static const outline = Color(0xFFD8D9D1);
   static const danger = Color(0xFFB3261E);
   static const dangerSoft = Color(0xFFFCE8E6);
   static const success = Color(0xFF1F6B48);
   static const successSoft = Color(0xFFDDF3E8);
   static const warning = Color(0xFF7A5300);
   static const warningSoft = Color(0xFFFFF1C7);
+
+  /// Kategori Pribadi: biru agar tidak tertukar dengan hijau merek.
+  static const personal = Color(0xFF24507A);
+  static const personalSoft = Color(0xFFE1EAF4);
 }
 
 abstract final class AppSpacing {
@@ -75,14 +91,14 @@ class CategoryStyle {
 
   static CategoryStyle of(Category category) => switch (category) {
     Category.pribadi => const CategoryStyle(
-      dot: Color(0xFF2E9E6B),
-      background: AppColors.successSoft,
-      foreground: AppColors.success,
+      dot: Color(0xFF3B78B0),
+      background: AppColors.personalSoft,
+      foreground: AppColors.personal,
       icon: Icons.person_outline,
     ),
     Category.kuliah => const CategoryStyle(
       dot: AppColors.primary,
-      background: AppColors.lavender,
+      background: AppColors.primarySoft,
       foreground: AppColors.primaryDeep,
       icon: Icons.school_outlined,
     ),

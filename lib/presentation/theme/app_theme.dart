@@ -12,9 +12,9 @@ abstract final class AppTheme {
         ).copyWith(
           primary: AppColors.primary,
           onPrimary: Colors.white,
-          primaryContainer: AppColors.lavender,
+          primaryContainer: AppColors.primarySoft,
           onPrimaryContainer: AppColors.primaryDeep,
-          secondaryContainer: AppColors.lavender,
+          secondaryContainer: AppColors.primarySoft,
           onSecondaryContainer: AppColors.primaryDeep,
           surface: AppColors.surface,
           onSurface: AppColors.text,
@@ -125,7 +125,7 @@ abstract final class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.surface,
-        selectedColor: AppColors.lavender,
+        selectedColor: AppColors.primarySoft,
         side: const BorderSide(color: AppColors.outline),
         shape: pillShape,
         labelStyle: textTheme.labelMedium?.copyWith(color: AppColors.text),
@@ -165,7 +165,7 @@ abstract final class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.text,
         contentTextStyle: textTheme.bodyMedium?.copyWith(color: Colors.white),
-        actionTextColor: AppColors.warmYellow,
+        actionTextColor: AppColors.onDarkAccent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.field),
         ),

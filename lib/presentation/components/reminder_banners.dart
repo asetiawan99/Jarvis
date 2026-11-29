@@ -42,7 +42,7 @@ class ReminderBanners extends StatelessWidget {
               NoticeBanner(
                 key: const Key('banner-zone'),
                 icon: Icons.public,
-                background: AppColors.lavender,
+                background: AppColors.primarySoft,
                 foreground: AppColors.primaryDeep,
                 message:
                     'Zona waktu HP berubah dari $from ke ${status.zoneId}. '

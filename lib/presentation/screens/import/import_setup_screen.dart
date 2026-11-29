@@ -139,7 +139,7 @@ class _ImportSetupScreenState extends State<ImportSetupScreen> {
       return [
         NoticeBanner(
           icon: Icons.sync_alt,
-          background: AppColors.lavender,
+          background: AppColors.primarySoft,
           foreground: AppColors.primaryDeep,
           message:
               'Memperbarui kelompok "${target.name}". Pratinjau akan '
@@ -483,7 +483,7 @@ class _ImportSetupScreenState extends State<ImportSetupScreen> {
       const SizedBox(height: AppSpacing.md),
       const NoticeBanner(
         icon: Icons.grid_view_outlined,
-        background: AppColors.lavender,
+        background: AppColors.primarySoft,
         foreground: AppColors.primaryDeep,
         message:
             'Susunan kalender ditebak dari posisi tulisan. Kegiatan yang '
@@ -1101,7 +1101,7 @@ class _SheetPreview extends StatelessWidget {
             for (var r = 0; r < rows; r++)
               TableRow(
                 decoration: r == headerRow
-                    ? const BoxDecoration(color: AppColors.lavender)
+                    ? const BoxDecoration(color: AppColors.primarySoft)
                     : null,
                 children: [
                   Padding(

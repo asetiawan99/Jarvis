@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/ai_gate_runner.dart';
 import '../../../app/app_scope.dart';
+import '../../../app/local_ai_controller.dart';
 import '../../../app/simulation.dart';
 import '../../components/layout.dart';
 import '../../theme/tokens.dart';
@@ -85,19 +87,11 @@ class DebugScreen extends StatelessWidget {
                 ],
               ),
             ],
-            const SectionTitle('Model lokal'),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final s in ModelSimState.values)
-                  ChoiceChip(
-                    label: Text(s.label),
-                    selected: sim.model == s,
-                    onSelected: (_) => sim.model = s,
-                  ),
-              ],
-            ),
+            const SectionTitle('Uji AI lokal (100 perintah)'),
+            if (services.localAi case final ai?)
+              _GatePanel(ai: ai)
+            else
+              const Text('AI lokal tidak tersedia di build ini.'),
             const SectionTitle('Tombol chat'),
             OutlinedButton(
               onPressed: () async {
@@ -115,6 +109,82 @@ class DebugScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Gerbang mutu PRD §12 di HP: akurasi, tebakan, dan waktu jawab model.
+class _GatePanel extends StatefulWidget {
+  const _GatePanel({required this.ai});
+
+  final LocalAiController ai;
+
+  @override
+  State<_GatePanel> createState() => _GatePanelState();
+}
+
+class _GatePanelState extends State<_GatePanel> {
+  late final AiGateRunner runner = AiGateRunner(widget.ai);
+
+  @override
+  void dispose() {
+    runner
+      ..stop()
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([runner, widget.ai]),
+      builder: (context, _) {
+        final r = runner.result;
+        final text = Theme.of(context).textTheme;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.ai.activeModel == null
+                  ? 'Aktifkan model di AI Lokal dulu.'
+                  : 'Model: ${widget.ai.activeModel!.name}. Agenda tidak '
+                        'diubah. Bisa beberapa menit.',
+              style: text.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            FilledButton(
+              key: const Key('gate-run'),
+              onPressed: runner.running || !widget.ai.modelUsable
+                  ? null
+                  : runner.run,
+              child: Text(
+                runner.running
+                    ? 'Menjalankan ${runner.done}/100…'
+                    : 'Jalankan uji 100 perintah',
+              ),
+            ),
+            if (runner.running)
+              TextButton(onPressed: runner.stop, child: const Text('Hentikan')),
+            if (runner.error != null) Text('Galat: ${runner.error}'),
+            if (r != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              SelectableText(
+                'Kasus lengkap benar: ${r.completeCorrect}/${r.completeTotal} '
+                '(${(r.accuracy * 100).toStringAsFixed(0)}%)\n'
+                'Tebakan pada kasus kurang informasi: ${r.guesses}\n'
+                'Panggilan model: ${runner.calls} (batas waktu: '
+                '${runner.timeouts})\n'
+                'Waktu jawab: p50 ${runner.percentile(0.5)} ms, '
+                'p95 ${runner.percentile(0.95)} ms\n'
+                'LULUS GERBANG: ${r.passes ? 'YA' : 'TIDAK'}',
+                key: const Key('gate-result'),
+              ),
+              for (final f in r.failures().take(10))
+                Text('• $f', style: text.bodySmall),
+            ],
+          ],
+        );
+      },
     );
   }
 }

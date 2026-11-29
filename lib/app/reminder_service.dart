@@ -6,6 +6,7 @@ import '../domain/agenda_repository.dart';
 import '../domain/clock.dart';
 import '../domain/reminder_planner.dart';
 import '../domain/reminder_ports.dart';
+import '../domain/widget_snapshot.dart';
 
 export '../domain/reminder_ports.dart';
 
@@ -54,6 +55,7 @@ class ReminderService extends ChangeNotifier {
     required this.hideOnLockScreen,
     this.repository,
     this.debounce = const Duration(milliseconds: 400),
+    this.widget,
   }) {
     repository?.addListener(_onDataChanged);
   }
@@ -78,6 +80,9 @@ class ReminderService extends ChangeNotifier {
 
   /// Bila diisi, setiap perubahan data memicu penyelarasan (debounce).
   final AgendaRepository? repository;
+
+  /// Widget layar utama "Berikutnya"; diperbarui setiap penyelarasan.
+  final AgendaWidgetSink? widget;
 
   ReminderStatus _status = const ReminderStatus();
   ReminderStatus get status => _status;
@@ -147,6 +152,14 @@ class ReminderService extends ChangeNotifier {
       now.subtract(const Duration(days: 2)),
       now.add(ReminderPlanner.horizon + const Duration(days: 2)),
     );
+    final w = widget;
+    if (w != null) {
+      try {
+        await w.publish(occurrences, now);
+      } on Object {
+        // Widget tidak boleh menggagalkan jadwal pengingat.
+      }
+    }
     final desired = ReminderPlanner.desired(
       occurrences,
       now: now,
@@ -290,7 +303,7 @@ class ReminderService extends ChangeNotifier {
     await gateway.show(
       id: ReminderPlanner.missedSummaryId,
       title: '${stale.length} pengingat terlewat',
-      body: 'Buka Pengingat Pribadi untuk melihat bagian Terlewat.',
+      body: 'Buka RITME untuk melihat bagian Terlewat.',
       hideOnLockScreen: hide,
     );
   }

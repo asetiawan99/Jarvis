@@ -14,7 +14,7 @@ class DockItem {
   final IconData activeIcon;
 }
 
-/// Dock navigasi terpisah di bawah (PRD §6). Tab aktif: pill lavender + label.
+/// Dock navigasi terpisah di bawah (PRD §6). Tab aktif: pill hijau muda + label.
 class FloatingDock extends StatelessWidget {
   const FloatingDock({
     required this.items,
@@ -64,7 +64,7 @@ class FloatingDock extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: i == currentIndex
-                          ? AppColors.lavender
+                          ? AppColors.primarySoft
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(AppRadius.card),
                     ),
