@@ -95,6 +95,17 @@ RAM: Pengaturan → Opsi pengembang → Layanan yang berjalan → RITME (atau Pe
 
 Target awal PRD §12: respons hangat sederhana p95 ≤ 5 detik; batas 20 detik lalu formulir ditawarkan.
 
+## 3D. Revisi 0.5.1
+
+| No | Langkah | Hasil yang diharapkan | Lulus | Catatan |
+|---|---|---|---|---|
+| 3D.1 | Pengaturan → Kesiapan pengingat → Uji suara pengingat, HP mode getar | Notifikasi "Uji suara pengingat" muncul dan berbunyi nada alarm | [ ] | |
+| 3D.2 | Buat pengingat 2 menit lagi, kunci layar | Berbunyi dengan nada alarm saat waktunya | [ ] | |
+| 3D.3 | Pengaturan HP → Aplikasi → RITME → Notifikasi | Hanya satu kategori "Pengingat kegiatan" | [ ] | |
+| 3D.4 | Beranda dan Chat | Tidak ada chip "Offline" | [ ] | |
+| 3D.5 | Tab Agenda | Tidak ada tombol chat melayang; Beranda masih ada | [ ] | |
+| 3D.6 | Agenda: geser kalender ke kiri lalu ke kanan | Pindah ke bulan berikutnya lalu kembali; ketuk tanggal tetap memilih tanggal | [ ] | |
+
 ## Bukan bug di tahap ini
 
 - Model 0.6B kadang salah menebak judul; aplikasi memakai judul dari pengenal pola bila judul model tidak tertulis di pesan. Perbaiki lewat "Ubah" pada draf.

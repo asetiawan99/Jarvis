@@ -21,6 +21,9 @@ abstract final class ReminderPlanner {
   /// ID notifikasi ringkasan pengingat terlewat.
   static const int missedSummaryId = 1;
 
+  /// ID notifikasi "Uji suara pengingat" dari layar Kesiapan pengingat.
+  static const int testNotificationId = 2;
+
   /// Catatan pengingat yang sudah berbunyi disimpan selama ini agar
   /// notifikasinya bisa ditutup saat kegiatan ditandai selesai/dihapus.
   static const Duration keepFired = Duration(days: 2);

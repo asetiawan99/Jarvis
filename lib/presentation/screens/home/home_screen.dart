@@ -148,7 +148,6 @@ class _HomeContent extends StatelessWidget {
                 ],
               ),
             ),
-            const OfflineChip(),
           ],
         ),
         if (isSample) ...[

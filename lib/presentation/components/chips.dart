@@ -118,25 +118,6 @@ class StatusChip extends StatelessWidget {
   }
 }
 
-/// Mode offline selalu benar di aplikasi ini (tidak ada fitur online).
-class OfflineChip extends StatelessWidget {
-  const OfflineChip({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Offline. Semua data diproses di perangkat.',
-      excludeSemantics: true,
-      child: const InfoPill(
-        label: 'Offline',
-        icon: Icons.wifi_off_rounded,
-        background: AppColors.primarySoft,
-        foreground: AppColors.primaryDeep,
-      ),
-    );
-  }
-}
-
 /// Label wajib untuk data simulasi Tahap A (PRD §7).
 class SampleDataBadge extends StatelessWidget {
   const SampleDataBadge({this.label = 'Data contoh', super.key});
