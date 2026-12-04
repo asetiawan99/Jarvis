@@ -524,7 +524,7 @@ class _ImportSetupScreenState extends State<ImportSetupScreen> {
         decoration: const InputDecoration(labelText: 'Waktu kegiatan'),
         items: [
           const DropdownMenuItem<int?>(
-            child: Text('Seharian (tanpa notifikasi)'),
+            child: Text('Tanpa jam (tanpa pengingat)'),
           ),
           for (final h in const [5, 6, 7, 8, 12, 13, 16, 19])
             DropdownMenuItem<int?>(
@@ -763,7 +763,7 @@ class _ImportSetupScreenState extends State<ImportSetupScreen> {
       Text(
         'Kode yang tidak dipetakan ditandai bermasalah dan tidak diimpor. '
         'Shift yang berakhir lebih awal dari mulainya otomatis selesai esok '
-        'hari. Kode seharian (OFF/Cuti) tanpa pengingat.',
+        'hari. Kode tanpa jam (OFF/Cuti) tanpa pengingat.',
         style: Theme.of(context).textTheme.bodySmall
             ?.copyWith(color: AppColors.textMuted),
       ),
@@ -780,7 +780,7 @@ class _ImportSetupScreenState extends State<ImportSetupScreen> {
 
   String _codeSummary(ShiftMapping? m) {
     if (m == null) return 'Belum dipetakan';
-    if (m.allDay || m.startHour == null) return '${m.meaning} · seharian';
+    if (m.allDay || m.startHour == null) return '${m.meaning} · tanpa jam';
     String hm(int h, int min) =>
         '${h.toString().padLeft(2, '0')}.${min.toString().padLeft(2, '0')}';
     final end = m.endHour == null
@@ -1198,7 +1198,7 @@ class _ShiftCodeDialogState extends State<_ShiftCodeDialog> {
       return;
     }
     if (!_allDay && _start == null) {
-      setState(() => _error = 'Pilih jam mulai, atau nyalakan Seharian.');
+      setState(() => _error = 'Pilih jam mulai, atau nyalakan Tanpa jam.');
       return;
     }
     Navigator.of(context).pop(
@@ -1242,7 +1242,7 @@ class _ShiftCodeDialogState extends State<_ShiftCodeDialog> {
               contentPadding: EdgeInsets.zero,
               value: _allDay,
               onChanged: (v) => setState(() => _allDay = v),
-              title: const Text('Seharian (mis. OFF, Cuti)'),
+              title: const Text('Tanpa jam (mis. OFF, Cuti)'),
             ),
             if (!_allDay) ...[
               ListTile(

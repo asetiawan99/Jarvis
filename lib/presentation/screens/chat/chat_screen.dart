@@ -7,7 +7,6 @@ import '../../../app/routes.dart';
 import '../../../app/simulation.dart';
 import '../../../domain/chat_models.dart';
 import '../../components/chat_widgets.dart';
-import '../../components/chips.dart';
 import '../../components/dialogs.dart';
 import '../../components/layout.dart';
 import '../../components/state_views.dart';
@@ -114,7 +113,6 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Scaffold(
           appBar: const ScreenHeader(
             title: 'Asisten',
-            trailing: OfflineChip(),
             subtitle: 'Jadwalmu, lewat percakapan',
           ),
           body: SimulatedState(

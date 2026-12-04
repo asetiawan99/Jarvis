@@ -19,6 +19,7 @@ abstract final class SpecJson {
     },
     'reminder': s.reminder.name,
     'zone': s.zoneLabel,
+    'alert': s.alert.name,
   };
 
   static EventSpec decode(Map<String, Object?> j) {
@@ -27,7 +28,7 @@ abstract final class SpecJson {
     final end = j['end'] as String?;
     return EventSpec(
       title: j['title']! as String,
-      category: Category.values.byName(j['category']! as String),
+      category: Category.byId(j['category']! as String),
       note: (j['note'] as String?) ?? '',
       start: parseLocalKey(j['start']! as String),
       end: end == null ? null : parseLocalKey(end),
@@ -46,6 +47,7 @@ abstract final class SpecJson {
         (j['reminder'] as String?) ?? ReminderOption.atStart.name,
       ),
       zoneLabel: (j['zone'] as String?) ?? '',
+      alert: AlertType.values.asNameMap()[j['alert']] ?? AlertType.notification,
     );
   }
 

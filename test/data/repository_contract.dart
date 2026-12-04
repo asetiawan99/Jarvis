@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarvis/domain/agenda_repository.dart';
+import 'package:jarvis/domain/category_catalog.dart';
 import 'package:jarvis/domain/clock.dart';
 import 'package:jarvis/domain/import_models.dart';
 import 'package:jarvis/domain/models.dart';
@@ -256,6 +257,75 @@ void runRepositoryContract(
       );
       final records = await repo.importRecords(b.id);
       expect(records.where((r) => r.editedLocally), hasLength(1));
+    });
+  });
+
+  group('kategori', () {
+    test('bawaan 9 kategori, urutan sesuai sort', () async {
+      final cats = await repo.categories();
+      expect(cats.map((c) => c.label), [
+        'Pribadi',
+        'Kuliah',
+        'Pekerjaan',
+        'Rapat Event',
+        'Agenda Yayasan',
+        'Rapat Koordinasi',
+        'Rapat TU / TPS',
+        'Organisasi',
+        'Bank',
+      ]);
+    });
+
+    test('tambah, ubah, urutkan', () async {
+      await repo.saveCategory(
+        const CategoryInfo(
+          id: 'arisan',
+          label: 'Arisan',
+          color: 9,
+          icon: 'payments',
+          sort: 9,
+        ),
+      );
+      var cats = await repo.categories();
+      expect(cats.last.label, 'Arisan');
+      await repo.saveCategory(cats.last.copyWith(label: 'Arisan RT'));
+      cats = await repo.categories();
+      expect(cats.last.label, 'Arisan RT');
+      await repo.reorderCategories([
+        'arisan',
+        for (final c in cats)
+          if (c.id != 'arisan') c.id,
+      ]);
+      cats = await repo.categories();
+      expect(cats.first.id, 'arisan');
+    });
+
+    test('hapus memindahkan kegiatan ke kategori tujuan', () async {
+      final o = await repo.createEvent(
+        EventSpec(
+          title: 'Setor',
+          start: DateTime(2026, 11, 27, 9),
+          category: Category.bank,
+        ),
+      );
+      expect(await repo.countInCategory('bank'), 1);
+      final moved = await repo.deleteCategory('bank', moveTo: Category.pribadi);
+      expect(moved, 1);
+      expect((await repo.occurrence(o.id))!.category, Category.pribadi);
+      expect((await repo.event(o.eventId))!.spec.category, Category.pribadi);
+      expect((await repo.categories()).any((c) => c.id == 'bank'), isFalse);
+      expect(await repo.countInCategory('bank'), 0);
+    });
+
+    test('jenis pengingat (alarm) tersimpan', () async {
+      final o = await repo.createEvent(
+        EventSpec(
+          title: 'Rakor',
+          start: DateTime(2026, 11, 27, 9),
+          alert: AlertType.alarm,
+        ),
+      );
+      expect((await repo.occurrence(o.id))!.details.alert, AlertType.alarm);
     });
   });
 }

@@ -8,6 +8,7 @@ import 'package:jarvis/data/backup_service.dart';
 import 'package:jarvis/data/db/agenda_database.dart';
 import 'package:jarvis/data/settings_store.dart';
 import 'package:jarvis/data/sqlite_agenda_repository.dart';
+import 'package:jarvis/domain/category_catalog.dart';
 import 'package:jarvis/domain/clock.dart';
 import 'package:jarvis/domain/import_models.dart';
 import 'package:jarvis/domain/models.dart';
@@ -115,6 +116,53 @@ void main() {
     expect(settings.displayName, 'Budi');
     expect(restored, 1, reason: 'alarm disusun ulang');
     expect(await (await backup.preRestoreFile()).exists(), isTrue);
+  });
+
+  test('kategori ikut dicadangkan dan dipulihkan', () async {
+    await repo.saveCategory(
+      const CategoryInfo(
+        id: 'arisan',
+        label: 'Arisan',
+        color: 9,
+        icon: 'payments',
+        sort: 9,
+      ),
+    );
+    final bytes = await backup.create('rahasia-123');
+    await repo.deleteCategory('arisan', moveTo: Category.pribadi);
+    await backup.restore(await backup.inspect(bytes, 'rahasia-123'));
+    expect((await repo.categories()).last.label, 'Arisan');
+  });
+
+  test('cadangan lama tanpa kategori mempertahankan kategori di HP', () async {
+    await repo.saveCategory(
+      const CategoryInfo(
+        id: 'arisan',
+        label: 'Arisan',
+        color: 9,
+        icon: 'payments',
+        sort: 9,
+      ),
+    );
+    final bytes = await backup.create('rahasia-123');
+    final preview = await backup.inspect(bytes, 'rahasia-123');
+    final payload = Map<String, Object?>.of(preview.payload);
+    final tables = Map<String, Object?>.of(
+      (payload['tables']! as Map).cast<String, Object?>(),
+    );
+    tables.remove('categories');
+    payload['tables'] = tables;
+    await backup.restore(
+      BackupPreview(
+        createdAt: preview.createdAt,
+        appVersion: preview.appVersion,
+        eventCount: preview.eventCount,
+        occurrenceCount: preview.occurrenceCount,
+        batchCount: preview.batchCount,
+        payload: payload,
+      ),
+    );
+    expect((await repo.categories()).map((c) => c.id), contains('arisan'));
   });
 
   test('kata sandi salah gagal aman tanpa mengubah data', () async {

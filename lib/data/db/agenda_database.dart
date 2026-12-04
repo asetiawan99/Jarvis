@@ -1,5 +1,8 @@
 import 'package:sqflite/sqflite.dart';
 
+import '../../domain/category_catalog.dart';
+import '../../domain/models.dart';
+
 /// Skema SQLite RITME (PRD §15). SQLite adalah sumber utama data.
 ///
 /// Waktu kegiatan disimpan sebagai **jam lokal** (`yyyy-MM-ddTHH:mm:ss`) agar
@@ -9,7 +12,7 @@ abstract final class AgendaDatabase {
   static const String fileName = 'pengingat_pribadi.db';
 
   /// Naikkan setiap kali skema berubah dan tambahkan langkah di [_migrations].
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 4;
 
   /// Skema lengkap versi terbaru, dipakai untuk database baru.
   static const List<String> createStatements = [
@@ -27,6 +30,7 @@ abstract final class AgendaDatabase {
       repeat_weekdays TEXT NOT NULL DEFAULT '',
       repeat_until TEXT,
       reminder TEXT NOT NULL,
+      alert TEXT NOT NULL DEFAULT 'notification',
       zone_label TEXT NOT NULL DEFAULT '',
       zone_id TEXT NOT NULL DEFAULT '',
       batch_id TEXT,
@@ -47,6 +51,7 @@ abstract final class AgendaDatabase {
       end_local TEXT,
       all_day INTEGER NOT NULL DEFAULT 0,
       reminder TEXT NOT NULL,
+      alert TEXT NOT NULL DEFAULT 'notification',
       status TEXT NOT NULL,
       completed_at TEXT,
       snoozed_until TEXT,
@@ -72,6 +77,7 @@ abstract final class AgendaDatabase {
       source_detail TEXT NOT NULL DEFAULT ''
     )''',
     ..._v2Tables,
+    ..._v3Tables,
     // Apa yang sudah didaftarkan ke Android. Diselaraskan ulang oleh
     // ReminderService; satu baris per occurrence (identitas stabil).
     '''
@@ -117,6 +123,21 @@ abstract final class AgendaDatabase {
     )''',
   ];
 
+  /// Tabel baru di skema versi 3 (kategori yang bisa diubah pengguna,
+  /// keputusan 30 Nov 2026). Kategori bawaan diisi oleh [seedCategories].
+  static const List<String> _v3Tables = [
+    '''
+    CREATE TABLE categories (
+      id TEXT PRIMARY KEY,
+      label TEXT NOT NULL,
+      color INTEGER NOT NULL,
+      icon TEXT NOT NULL,
+      keywords TEXT NOT NULL DEFAULT '',
+      alert TEXT NOT NULL DEFAULT 'notification',
+      sort INTEGER NOT NULL DEFAULT 0
+    )''',
+  ];
+
   /// Langkah migrasi: kunci = versi tujuan.
   static const Map<int, List<String>> _migrations = {
     2: [
@@ -125,7 +146,54 @@ abstract final class AgendaDatabase {
           "DEFAULT ''",
       ..._v2Tables,
     ],
+    // v4: nama bawaan "Agenda Yayan" dikoreksi menjadi "Agenda Yayasan"
+    // (hanya bila pengguna belum mengubahnya sendiri).
+    4: [
+      "UPDATE categories SET label = 'Agenda Yayasan', keywords = "
+          "'yayasan,yys' WHERE id = 'agenda_yayan' AND label = 'Agenda Yayan'",
+    ],
+    3: [
+      "ALTER TABLE events ADD COLUMN alert TEXT NOT NULL DEFAULT 'notification'",
+      'ALTER TABLE occurrences ADD COLUMN alert TEXT NOT NULL '
+          "DEFAULT 'notification'",
+      ..._v3Tables,
+    ],
   };
+
+  /// Mengisi kategori bawaan bila tabel kategori masih kosong.
+  static Future<void> seedCategories(DatabaseExecutor db) async {
+    final count = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM categories'),
+    );
+    if ((count ?? 0) > 0) return;
+    for (final c in defaultCategories) {
+      await db.insert('categories', categoryRow(c));
+    }
+  }
+
+  static Map<String, Object?> categoryRow(CategoryInfo c) => {
+    'id': c.id,
+    'label': c.label,
+    'color': c.color,
+    'icon': c.icon,
+    'keywords': c.keywords.join(','),
+    'alert': c.alert.name,
+    'sort': c.sort,
+  };
+
+  static CategoryInfo categoryFrom(Map<String, Object?> r) => CategoryInfo(
+    id: r['id']! as String,
+    label: r['label']! as String,
+    color: r['color']! as int,
+    icon: r['icon']! as String,
+    keywords: (r['keywords']! as String)
+        .split(',')
+        .map((k) => k.trim())
+        .where((k) => k.isNotEmpty)
+        .toList(),
+    alert: AlertType.values.asNameMap()[r['alert']] ?? AlertType.notification,
+    sort: r['sort']! as int,
+  );
 
   /// Skema versi 1 (Tahap B), dipertahankan untuk test migrasi.
   static const List<String> createStatementsV1 = [
@@ -212,6 +280,7 @@ abstract final class AgendaDatabase {
       batch.execute(sql);
     }
     await batch.commit(noResult: true);
+    await seedCategories(db);
   }
 
   /// Menjalankan migrasi berurutan dalam transaksi yang dibuat sqflite.
@@ -226,6 +295,7 @@ abstract final class AgendaDatabase {
         await db.execute(sql);
       }
     }
+    if (from < 3) await seedCategories(db);
   }
 
   static Future<void> _onDowngrade(Database db, int from, int to) {
@@ -250,9 +320,20 @@ abstract final class AgendaDatabase {
   );
 
   /// Membuka database aplikasi di direktori database bawaan Android.
-  static Future<Database> open({DatabaseFactory? factory}) async {
+  ///
+  /// [singleInstance] harus `false` untuk isolate latar (WorkManager):
+  /// sqflite Android berbagi satu koneksi per path di seluruh proses untuk
+  /// pembukaan single instance, sehingga `close()` dari isolate latar ikut
+  /// menutup database aplikasi yang sedang terbuka ("database_closed").
+  static Future<Database> open({
+    DatabaseFactory? factory,
+    bool singleInstance = true,
+  }) async {
     final f = factory ?? databaseFactory;
     final dir = await f.getDatabasesPath();
-    return f.openDatabase('$dir/$fileName', options: options());
+    return f.openDatabase(
+      '$dir/$fileName',
+      options: options(singleInstance: singleInstance),
+    );
   }
 }

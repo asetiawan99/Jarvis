@@ -56,6 +56,7 @@ void main() {
       'Besok pagi',
     ]);
     expect(items[2]['category'], 'pekerjaan');
+    expect(items[2]['categoryLabel'], 'Pekerjaan');
     expect(items[0]['allDay'], isTrue);
     expect(items[1]['end'], DateTime(2026, 12, 1, 11).millisecondsSinceEpoch);
   });
@@ -65,7 +66,16 @@ void main() {
       for (var i = 0; i < 40; i++) occ('K$i', now.add(Duration(hours: i + 1))),
     ];
     final j = jsonDecode(widgetJson(many, now)) as Map<String, Object?>;
-    expect(j['version'], 1);
+    expect(j['version'], 2);
     expect((j['items']! as List).length, 24);
+  });
+
+  test('warna kategori dari tampilan ikut ditulis', () {
+    final items = widgetItems(
+      [occ('Rakor', now.add(const Duration(hours: 1)))],
+      now,
+      colorOf: (c) => 0xFF112233,
+    );
+    expect(items.single['color'], 0xFF112233);
   });
 }

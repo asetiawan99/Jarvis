@@ -176,7 +176,7 @@ class AgendaRow extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          '${o.allDay ? 'Seharian' : 'Jam ${IdFormat.timeRange(o)}'}, '
+          '${o.allDay ? 'Tanpa jam' : 'Jam ${IdFormat.timeRange(o)}'}, '
           '${o.title}, kategori ${o.category.label}, $status',
       excludeSemantics: true,
       child: Material(
@@ -201,7 +201,7 @@ class AgendaRow extends StatelessWidget {
                 ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 52),
                   child: Text(
-                    o.allDay ? 'Seharian' : IdFormat.time(o.start),
+                    o.allDay ? 'Tanpa jam' : IdFormat.time(o.start),
                     style: text.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: done ? AppColors.textMuted : AppColors.text,

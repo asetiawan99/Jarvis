@@ -22,7 +22,7 @@ void main() {
     expect(b.needsDateOrder, isFalse, reason: 'tanggal tidak ambigu');
     expect(b.needsYear, isFalse);
     final c = b.candidates;
-    expect(c, hasLength(6));
+    expect(c, hasLength(8));
     expect(c.every((x) => x.problem == null), isTrue);
     expect(c[0].spec.allDay, isTrue);
     expect(c[0].spec.start, DateTime(2027, 1, 4));
@@ -33,6 +33,8 @@ void main() {
     expect(c[3].spec.title, 'Servis motor');
     expect(c[3].spec.category, Category.pribadi);
     expect(c[4].spec.category, m.defaultCategory, reason: 'kategori kosong');
+    expect(c[6].spec.category, Category.rapatKoordinasi);
+    expect(c[7].spec.category, Category.bank);
   }
 
   test('template XLSX terbaca otomatis', () {

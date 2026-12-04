@@ -46,6 +46,10 @@ class AgendaWidget : AppWidgetProvider() {
         val end: Long?,
         val allDay: Boolean,
         val category: String,
+        /** Nama kategori dari aplikasi (bisa diubah pengguna). */
+        val categoryLabel: String,
+        /** Warna teks kategori (ARGB), null untuk versi file lama. */
+        val color: Int?,
     )
 
     companion object {
@@ -73,6 +77,8 @@ class AgendaWidget : AppWidgetProvider() {
                         end = if (o.isNull("end")) null else o.getLong("end"),
                         allDay = o.optBoolean("allDay"),
                         category = o.optString("category"),
+                        categoryLabel = o.optString("categoryLabel"),
+                        color = if (o.isNull("color")) null else o.optLong("color").toInt(),
                     )
                 }
             } catch (e: Exception) {
@@ -111,15 +117,17 @@ class AgendaWidget : AppWidgetProvider() {
         private fun hm(ms: Long) = SimpleDateFormat("HH.mm", locale).format(Date(ms))
 
         private fun timeLabel(item: Item): String = when {
-            item.allDay -> "Seharian"
+            item.allDay -> "Tanpa jam"
             item.end != null -> "${hm(item.start)}–${hm(item.end)}"
             else -> hm(item.start)
         }
 
-        private fun categoryLabel(c: String) = when (c) {
-            "kuliah" -> "Kuliah"
-            "pekerjaan" -> "Pekerjaan"
-            else -> "Pribadi"
+        private fun categoryLabel(item: Item) = item.categoryLabel.ifEmpty {
+            when (item.category) {
+                "kuliah" -> "Kuliah"
+                "pekerjaan" -> "Pekerjaan"
+                else -> "Pribadi"
+            }
         }
 
         private val rowIds = listOf(
@@ -158,7 +166,8 @@ class AgendaWidget : AppWidgetProvider() {
                     "${dayLabel(first.start, now)} · ${timeLabel(first)}",
                 )
                 views.setTextViewText(R.id.next_title, first.title)
-                views.setTextViewText(R.id.next_category, categoryLabel(first.category))
+                views.setTextViewText(R.id.next_category, "● " + categoryLabel(first))
+                first.color?.let { views.setTextColor(R.id.next_category, it) }
             }
             val rest = items.drop(1)
             rowIds.forEachIndexed { i, (row, time, title) ->

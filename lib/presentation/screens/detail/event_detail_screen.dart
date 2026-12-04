@@ -118,7 +118,7 @@ class _DetailBody extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        o.allDay ? 'Seharian' : IdFormat.timeRange(o),
+                        o.allDay ? 'Tanpa jam' : IdFormat.timeRange(o),
                         style: o.allDay || o.end != null
                             ? text.headlineMedium?.copyWith(
                                 fontWeight: FontWeight.w800,
@@ -158,13 +158,19 @@ class _DetailBody extends StatelessWidget {
                 onTap: () => AppRoutes.openEdit(context, o),
               ),
               DetailRow(
-                icon: Icons.notifications_none,
+                icon: o.details.alert == AlertType.alarm
+                    ? Icons.alarm
+                    : Icons.notifications_none,
                 label: 'Pengingat',
-                value: reminderAt == null
-                    ? o.details.reminder.label
-                    : o.snoozedUntil != null
-                    ? 'Ditunda ke ${IdFormat.time(reminderAt)}'
-                    : o.details.reminder.label,
+                value: [
+                  reminderAt == null
+                      ? o.details.reminder.label
+                      : o.snoozedUntil != null
+                      ? 'Ditunda ke ${IdFormat.time(reminderAt)}'
+                      : o.details.reminder.label,
+                  if (o.details.reminder != ReminderOption.none)
+                    o.details.alert.label,
+                ].join(' · '),
                 onTap: () => AppRoutes.openEdit(context, o),
               ),
               if (o.details.note.isNotEmpty)

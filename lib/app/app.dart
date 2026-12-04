@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import '../domain/category_catalog.dart';
 import '../presentation/screens/shell/root_shell.dart';
 import '../presentation/theme/app_theme.dart';
 import 'app_scope.dart';
@@ -44,16 +45,21 @@ class _JarvisAppState extends State<JarvisApp> {
     final services = widget.services;
     return AppScope(
       services: services,
-      child: MaterialApp(
-        title: 'RITME',
-        debugShowCheckedModeBanner: false,
-        navigatorKey: services.navigatorKey,
-        scaffoldMessengerKey: services.messengerKey,
-        theme: AppTheme.light(),
-        locale: const Locale('id'),
-        supportedLocales: const [Locale('id')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        home: const RootShell(),
+      // Nama, warna, dan ikon kategori bisa diubah pengguna: bangun ulang
+      // tampilan setiap kali katalog kategori berubah.
+      child: ListenableBuilder(
+        listenable: CategoryCatalog.current,
+        builder: (context, _) => MaterialApp(
+          title: 'RITME',
+          debugShowCheckedModeBanner: false,
+          navigatorKey: services.navigatorKey,
+          scaffoldMessengerKey: services.messengerKey,
+          theme: AppTheme.light(),
+          locale: const Locale('id'),
+          supportedLocales: const [Locale('id')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: const RootShell(),
+        ),
       ),
     );
   }

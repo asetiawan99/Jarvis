@@ -12,7 +12,8 @@ RITME adalah aplikasi pengingat pribadi yang bekerja di perangkat Anda. Kebijaka
 | Kegiatan, pengingat, catatan, kategori | Menampilkan agenda dan membunyikan pengingat | Database di perangkat Anda |
 | Riwayat chat dengan asisten | Melanjutkan percakapan dan draf | Perangkat Anda; bisa dihapus di Pengaturan |
 | File yang Anda impor (XLSX, CSV, ICS, PDF, foto) | Membaca jadwal | Dibaca di perangkat; file sementara dihapus setelah diproses |
-| Nama tampilan, pengaturan | Personalisasi tampilan | Perangkat Anda |
+| Nama tampilan, pengaturan, kategori | Personalisasi tampilan | Perangkat Anda |
+| Kalimat chat yang Anda ekspor (Alat pengembang) | Bahan uji asisten | File yang Anda simpan sendiri; hanya atas tindakan Anda |
 | File model AI lokal (bila Anda unduh) | Memahami kalimat bebas di chat | Penyimpanan internal aplikasi |
 
 ## Yang tidak kami lakukan
@@ -23,7 +24,7 @@ RITME adalah aplikasi pengingat pribadi yang bekerja di perangkat Anda. Kebijaka
 
 ## Izin perangkat
 
-Notifikasi, alarm presisi, berjalan setelah HP dinyalakan ulang, pengecualian optimasi baterai (agar pengingat tepat waktu), dan internet (hanya unduhan model). RITME tidak meminta akses kamera, lokasi, kontak, atau penyimpanan; file dipilih lewat pemilih file Android.
+Notifikasi, alarm presisi, notifikasi layar penuh dan layanan latar untuk membunyikan alarm (kegiatan berjenis Alarm), menjaga HP tetap aktif selama alarm berbunyi, berjalan setelah HP dinyalakan ulang, pengecualian optimasi baterai (agar pengingat tepat waktu), dan internet (hanya unduhan model). RITME tidak meminta akses kamera, lokasi, kontak, atau penyimpanan; file dipilih lewat pemilih file Android.
 
 ## Cadangan
 

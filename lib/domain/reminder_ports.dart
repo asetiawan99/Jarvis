@@ -44,7 +44,10 @@ abstract interface class NotificationGateway {
 
   Future<bool> canScheduleExact();
 
-  Future<void> schedule({
+  /// Memasang pengingat. Mengembalikan false bila tidak bisa dipasang
+  /// sekarang (mis. alarm dari tugas latar tanpa kanal Android); pengingat
+  /// itu dipasang pada penyelarasan berikutnya saat aplikasi dibuka.
+  Future<bool> schedule({
     required int id,
     required String title,
     required String body,
@@ -52,6 +55,7 @@ abstract interface class NotificationGateway {
     required DateTime fireAtLocal,
     required bool exact,
     required bool hideOnLockScreen,
+    bool alarm = false,
   });
 
   Future<void> show({
@@ -65,4 +69,17 @@ abstract interface class NotificationGateway {
 
   /// ID notifikasi yang sedang tampil di panel notifikasi.
   Future<Set<int>> activeIds();
+
+  /// Tunda yang dipilih di layar alarm sejak penyelarasan terakhir
+  /// (diambil sekali lalu dikosongkan).
+  Future<List<AlarmSnooze>> takeAlarmSnoozes();
+}
+
+/// Tunda dari layar alarm: kemunculan [occurrenceId] diingatkan lagi
+/// pada [until] (jam lokal).
+class AlarmSnooze {
+  const AlarmSnooze(this.occurrenceId, this.until);
+
+  final String occurrenceId;
+  final DateTime until;
 }

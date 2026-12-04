@@ -58,6 +58,9 @@ class BackupService implements BackupPort {
   static const List<String> optionalTables = [
     'import_records',
     'import_presets',
+    // Skema v3: kategori yang bisa diubah. Cadangan lama tanpa tabel ini
+    // mempertahankan kategori yang ada di HP.
+    'categories',
   ];
 
   static const List<String> _allTables = [...tables, ...optionalTables];
@@ -252,6 +255,7 @@ class BackupService implements BackupPort {
         .cast<String, Object?>();
     await db.transaction((txn) async {
       for (final t in _allTables.reversed) {
+        if (t == 'categories' && tablesJson[t] == null) continue;
         await txn.delete(t);
       }
       for (final t in _allTables) {

@@ -11,6 +11,7 @@ List<Map<String, Object?>> widgetItems(
   DateTime now, {
   int days = 7,
   int max = 24,
+  int? Function(Category)? colorOf,
 }) {
   final today = DateTime(now.year, now.month, now.day);
   final until = today.add(Duration(days: days + 1));
@@ -27,7 +28,7 @@ List<Map<String, Object?>> widgetItems(
       }).toList()..sort((a, b) {
         final c = a.start.compareTo(b.start);
         if (c != 0) return c;
-        // Seharian dulu pada tanggal yang sama.
+        // Tanpa jam dulu pada tanggal yang sama.
         return (a.allDay ? 0 : 1) - (b.allDay ? 0 : 1);
       });
   return [
@@ -39,16 +40,21 @@ List<Map<String, Object?>> widgetItems(
         'end': o.end?.millisecondsSinceEpoch,
         'allDay': o.allDay,
         'category': o.category.name,
+        'categoryLabel': o.category.label,
+        'color': colorOf?.call(o.category),
       },
   ];
 }
 
-String widgetJson(Iterable<Occurrence> occurrences, DateTime now) =>
-    jsonEncode({
-      'version': 1,
-      'generatedAt': now.millisecondsSinceEpoch,
-      'items': widgetItems(occurrences, now),
-    });
+String widgetJson(
+  Iterable<Occurrence> occurrences,
+  DateTime now, {
+  int? Function(Category)? colorOf,
+}) => jsonEncode({
+  'version': 2,
+  'generatedAt': now.millisecondsSinceEpoch,
+  'items': widgetItems(occurrences, now, colorOf: colorOf),
+});
 
 /// Tujuan isi widget (file + pemberitahuan ke Android).
 abstract interface class AgendaWidgetSink {

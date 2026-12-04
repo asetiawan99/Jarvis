@@ -12,4 +12,12 @@ abstract interface class ReminderControls {
   Future<void> requestBatteryUnrestricted();
 
   Future<void> openNotificationSettings();
+
+  /// Izin layar alarm penuh (Android 14+); true di versi lebih lama.
+  Future<bool> fullScreenAllowed();
+
+  Future<void> requestFullScreen();
+
+  /// Membunyikan alarm uji beberapa detik lagi.
+  Future<void> testAlarm();
 }

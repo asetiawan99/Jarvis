@@ -1,5 +1,6 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' hide Category;
 
+import 'category_catalog.dart';
 import 'import_models.dart';
 import 'models.dart';
 
@@ -64,4 +65,22 @@ abstract interface class AgendaRepository implements Listenable {
 
   /// Membatalkan item aktif milik kelompok; riwayat selesai dipertahankan.
   Future<int> cancelImportBatch(String batchId);
+
+  // ------------------------------------------------------------ kategori
+
+  /// Kategori tersimpan, urut sesuai Pengaturan.
+  Future<List<CategoryInfo>> categories();
+
+  /// Menambah atau mengubah satu kategori (kunci: id).
+  Future<void> saveCategory(CategoryInfo info);
+
+  /// Menyimpan urutan baru (id dari atas ke bawah).
+  Future<void> reorderCategories(List<String> ids);
+
+  /// Jumlah kegiatan (rangkaian) yang memakai kategori [id].
+  Future<int> countInCategory(String id);
+
+  /// Menghapus kategori setelah semua kegiatannya dipindah ke [moveTo].
+  /// Mengembalikan jumlah kegiatan yang dipindah.
+  Future<int> deleteCategory(String id, {required Category moveTo});
 }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jarvis/data/db/agenda_database.dart';
 import 'package:jarvis/data/sqlite_agenda_repository.dart';
+import 'package:jarvis/domain/category_catalog.dart';
 import 'package:jarvis/domain/clock.dart';
 import 'package:jarvis/domain/models.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -146,7 +147,7 @@ void main() {
   });
 
   test(
-    'migrasi v1 → v2: data Tahap B utuh, tabel impor baru tersedia',
+    'migrasi v1 → v3: data Tahap B utuh, tabel impor dan kategori tersedia',
     () async {
       final dir = await Directory.systemTemp.createTemp('jarvis_v1');
       addTearDown(() => dir.delete(recursive: true));
@@ -174,8 +175,29 @@ void main() {
         'count': 1,
         'status': 'aktif',
       });
-      final repoV1 = SqliteAgendaRepository(v1, FixedClock(now));
-      await repoV1.createEvent(EventSpec(title: 'Dari Tahap B', start: now));
+      // Baris persis skema v1 (tanpa kolom `alert`).
+      await v1.insert('events', {
+        'id': 'e1',
+        'title': 'Dari Tahap B',
+        'category': 'pekerjaan',
+        'start_local': '2026-11-27T07:00:00',
+        'repeat_freq': 'none',
+        'reminder': 'atStart',
+        'materialized_until': '2027-01-27T00:00:00',
+        'created_at': '2026-11-27T07:00:00',
+        'updated_at': '2026-11-27T07:00:00',
+      });
+      await v1.insert('occurrences', {
+        'id': 'o1',
+        'event_id': 'e1',
+        'original_start': '2026-11-27T07:00:00',
+        'title': 'Dari Tahap B',
+        'category': 'pekerjaan',
+        'start_local': '2026-11-27T07:00:00',
+        'reminder': 'atStart',
+        'status': 'aktif',
+        'updated_at': '2026-11-27T07:00:00',
+      });
       await v1.close();
 
       final db = await databaseFactoryFfi.openDatabase(
@@ -183,10 +205,15 @@ void main() {
         options: AgendaDatabase.options(),
       );
       addTearDown(db.close);
-      expect(await db.getVersion(), 2);
+      expect(await db.getVersion(), AgendaDatabase.schemaVersion);
       final repo = SqliteAgendaRepository(db, FixedClock(now));
       final all = await repo.occurrencesBetween(DateTime(2026), DateTime(2027));
       expect(all.single.title, 'Dari Tahap B');
+      // Kategori lama tetap; kolom baru bernilai bawaan.
+      expect(all.single.category, Category.pekerjaan);
+      expect(all.single.details.alert, AlertType.notification);
+      final cats = await repo.categories();
+      expect(cats.map((c) => c.id), [for (final c in defaultCategories) c.id]);
       final old = (await repo.importBatch('b1'))!;
       expect(old.name, 'Lama');
       expect(old.fileHash, isNull);
@@ -194,6 +221,47 @@ void main() {
       expect(await db.query('import_presets'), isEmpty);
     },
   );
+
+  test('migrasi v3 → v4: "Agenda Yayan" menjadi "Agenda Yayasan"', () async {
+    final dir = await Directory.systemTemp.createTemp('jarvis_v3');
+    addTearDown(() => dir.delete(recursive: true));
+    Future<void> seedV3(String path, String label) async {
+      final v3 = await databaseFactoryFfi.openDatabase(
+        path,
+        options: AgendaDatabase.options(version: 3, singleInstance: false),
+      );
+      await v3.update(
+        'categories',
+        {'label': label, 'keywords': 'yayan'},
+        where: 'id = ?',
+        whereArgs: ['agenda_yayan'],
+      );
+      await v3.close();
+    }
+
+    Future<String> labelAfterUpgrade(String path) async {
+      final db = await databaseFactoryFfi.openDatabase(
+        path,
+        options: AgendaDatabase.options(singleInstance: false),
+      );
+      final r = await db.query(
+        'categories',
+        where: 'id = ?',
+        whereArgs: ['agenda_yayan'],
+      );
+      await db.close();
+      return r.single['label']! as String;
+    }
+
+    final a = '${dir.path}/a.db';
+    await seedV3(a, 'Agenda Yayan');
+    expect(await labelAfterUpgrade(a), 'Agenda Yayasan');
+
+    // Nama yang sudah diubah pengguna tidak ditimpa.
+    final b = '${dir.path}/b.db';
+    await seedV3(b, 'Kegiatan Pak Yayan');
+    expect(await labelAfterUpgrade(b), 'Kegiatan Pak Yayan');
+  });
 
   test('database dari versi aplikasi lebih baru ditolak', () async {
     final dir = await Directory.systemTemp.createTemp('jarvis_down');

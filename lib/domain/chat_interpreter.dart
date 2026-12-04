@@ -1,3 +1,4 @@
+import 'category_catalog.dart';
 import 'clock.dart';
 import 'models.dart';
 
@@ -29,6 +30,7 @@ class Interpretation {
     this.minute = 0,
     this.period,
     this.category,
+    this.exact24 = false,
   });
 
   final ChatIntent intent;
@@ -41,8 +43,13 @@ class Interpretation {
   final DayPeriod? period;
   final Category? category;
 
+  /// Jam ditulis dua digit dengan menit ("07.30", "10.30", "19:00"):
+  /// format 24 jam, tidak perlu ditanya pagi/malam.
+  final bool exact24;
+
   /// Jam 24-an bila sudah pasti, null bila belum ada atau ambigu.
-  int? get resolvedHour => resolveHour(hour, period);
+  int? get resolvedHour =>
+      exact24 && period == null ? hour : resolveHour(hour, period);
 
   bool get hourAmbiguous => hour != null && resolvedHour == null;
 
@@ -63,6 +70,7 @@ class Interpretation {
       minute: answer.hour != null ? answer.minute : minute,
       period: answer.period ?? period,
       category: category ?? answer.category,
+      exact24: answer.hour != null ? answer.exact24 : exact24,
     );
   }
 
@@ -100,11 +108,13 @@ class Interpretation {
 
   EventSpec toSpec({required String zoneLabel}) {
     final d = date!;
+    final cat = category ?? Category.pribadi;
     return EventSpec(
       title: title!.trim(),
-      category: category ?? Category.pribadi,
+      category: cat,
       start: DateTime(d.year, d.month, d.day, resolvedHour!, minute),
       zoneLabel: zoneLabel,
+      alert: defaultAlertFor(cat),
     );
   }
 }
@@ -167,18 +177,23 @@ const _fillerWords = [
   'ya',
   'pada',
   'di',
+  'mohon',
+  'diingatkan',
 ];
 
 final _timePattern = RegExp(
-  r'\b(?:jam|pukul)\s*(\d{1,2})(?:[.:](\d{2}))?\b',
+  r'\b(?:jam|jm|pukul|pkl\.?)\s*(\d{1,2})(?:[.:](\d{2}))?\b',
   caseSensitive: false,
 );
+
+/// Jam tanpa kata "jam": "19.00", "07:30" (dua digit menit).
+final _bareTimePattern = RegExp(r'\b(\d{1,2})[.:](\d{2})\b');
 final _periodPattern = RegExp(
   r'\b(pagi|siang|sore|malam)\b',
   caseSensitive: false,
 );
 final _relativePattern = RegExp(
-  r'\b(hari ini|besok|lusa|nanti|(?:pagi|siang|sore|malam) ini)\b',
+  r'\b(hari ini|besok|bsk|lusa|nanti|(?:pagi|siang|sore|malam) ini)\b',
   caseSensitive: false,
 );
 final _dayPattern = RegExp(
@@ -217,30 +232,6 @@ final _createVerbPattern = RegExp(
   caseSensitive: false,
 );
 
-const _categoryKeywords = <Category, List<String>>{
-  Category.kuliah: [
-    'kuliah',
-    'kelas',
-    'tugas',
-    'ujian',
-    'dosen',
-    'belajar',
-    'praktikum',
-    'skripsi',
-  ],
-  Category.pekerjaan: [
-    'kerja',
-    'kantor',
-    'inspeksi',
-    'shift',
-    'rapat',
-    'meeting',
-    'klien',
-    'laporan',
-    'audit',
-  ],
-};
-
 /// Perintah yang jelas bagi pengenal pola: ada kata kerja perintah
 /// ("ingatkan", "buat", …) beserta tanggal dan jam. Kalimat lain boleh
 /// diteruskan ke model lokal bila tersedia (PRD §11).
@@ -260,7 +251,7 @@ Interpretation interpret(String text, DateTime now) {
   final rel = _relativePattern.firstMatch(lower);
   if (rel != null) {
     final offset = switch (rel.group(1)) {
-      'besok' => 1,
+      'besok' || 'bsk' => 1,
       'lusa' => 2,
       _ => 0,
     };
@@ -296,13 +287,19 @@ Interpretation interpret(String text, DateTime now) {
 
   int? hour;
   var minute = 0;
-  final tm = _timePattern.firstMatch(lower);
+  var exact24 = false;
+  final tm =
+      _timePattern.firstMatch(lower) ?? _bareTimePattern.firstMatch(lower);
   if (tm != null) {
-    hour = int.parse(tm.group(1)!);
+    final hourText = tm.group(1)!;
+    hour = int.parse(hourText);
     minute = int.tryParse(tm.group(2) ?? '') ?? 0;
+    // "07.30"/"10.30": jam dua digit + menit = format 24 jam.
+    exact24 = tm.group(2) != null && hourText.length == 2;
     if (hour > 23 || minute > 59) {
       hour = null;
       minute = 0;
+      exact24 = false;
     }
   }
 
@@ -320,17 +317,13 @@ Interpretation interpret(String text, DateTime now) {
     return Interpretation(intent: ChatIntent.query, date: date ?? today);
   }
 
-  Category? category;
-  for (final entry in _categoryKeywords.entries) {
-    if (entry.value.any((k) => RegExp('\\b$k').hasMatch(lower))) {
-      category = entry.key;
-      break;
-    }
-  }
+  // Kategori dari nama dan kata kunci di Pengaturan → Kategori.
+  final category = CategoryCatalog.current.match(lower);
 
   var title = raw
       .replaceAll(RegExp(r'\([^)]*\)'), ' ') // "(08.00)" pada pilihan cepat
       .replaceAll(_timePattern, ' ')
+      .replaceAll(_bareTimePattern, ' ')
       .replaceAll(_relativePattern, ' ')
       .replaceAll(_periodPattern, ' ')
       .replaceAll(_explicitDatePattern, ' ')
@@ -361,5 +354,6 @@ Interpretation interpret(String text, DateTime now) {
     minute: minute,
     period: period,
     category: category,
+    exact24: exact24,
   );
 }

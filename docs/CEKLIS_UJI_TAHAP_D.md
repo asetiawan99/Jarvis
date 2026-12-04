@@ -95,6 +95,40 @@ RAM: Pengaturan → Opsi pengembang → Layanan yang berjalan → RITME (atau Pe
 
 Target awal PRD §12: respons hangat sederhana p95 ≤ 5 detik; batas 20 detik lalu formulir ditawarkan.
 
+## 3D. Revisi 0.5.1
+
+| No | Langkah | Hasil yang diharapkan | Lulus | Catatan |
+|---|---|---|---|---|
+| 3D.1 | HP mode suara (bukan getar), volume notifikasi 0, volume alarm terdengar → Kesiapan pengingat → Uji suara pengingat | Notifikasi "Uji suara pengingat" muncul dan berbunyi nada alarm | [ ] | |
+| 3D.1b | Sama, tetapi HP mode getar | Catat: hanya getar atau ikut berbunyi (di emulator Android 16 hanya getar) | [ ] | |
+| 3D.2 | Buat pengingat 2 menit lagi, kunci layar | Berbunyi dengan nada alarm saat waktunya | [ ] | |
+| 3D.3 | Pengaturan HP → Aplikasi → RITME → Notifikasi | Hanya satu kategori "Pengingat kegiatan" | [ ] | |
+| 3D.4 | Beranda dan Chat | Tidak ada chip "Offline" | [ ] | |
+| 3D.5 | Tab Agenda | Tidak ada tombol chat melayang; Beranda masih ada | [ ] | |
+| 3D.6 | Agenda: geser kalender ke kiri lalu ke kanan | Pindah ke bulan berikutnya lalu kembali; ketuk tanggal tetap memilih tanggal | [ ] | |
+| 3D.7 | Pasang 0.5.1 di atas 0.5.0, buka Agenda, pindah bulan beberapa kali dalam 1 menit pertama | Tidak muncul "Gagal memuat data"; kegiatan lama tetap ada | [ ] | |
+
+## 3E. Versi 0.6.0: kategori, alarm, Beranda
+
+| No | Langkah | Hasil yang diharapkan | Lulus | Catatan |
+|---|---|---|---|---|
+| 3E.1 | Pasang 0.6.0 di atas 0.5.x | Terpasang tanpa hapus; kegiatan lama tetap di kategorinya | [ ] | |
+| 3E.2 | Pengaturan → Kategori | 9 kategori dengan warna dan ikon | [ ] | |
+| 3E.3 | Tambah kategori "Arisan" (warna/ikon pilih sendiri, kata kunci "kocok") | Muncul di formulir, filter Agenda, dan chat "kocok arisan besok jam 4 sore" | [ ] | |
+| 3E.4 | Ubah nama kategori, lalu lihat Agenda dan widget | Nama baru tampil | [ ] | |
+| 3E.5 | Hapus kategori yang dipakai | Diminta pilih kategori tujuan; kegiatan pindah | [ ] | |
+| 3E.6 | Kesiapan pengingat → Izinkan layar penuh, lalu Uji alarm (5 detik), HP **senyap** dan terkunci | Layar alarm penuh muncul, nada alarm berbunyi | [ ] | |
+| 3E.7 | Buat kegiatan Rapat Koordinasi 2 menit lagi (Alarm), HP senyap | Alarm berbunyi; Tunda 5 menit → berbunyi lagi 5 menit kemudian; detail menunjukkan "Ditunda ke …" | [ ] | |
+| 3E.8 | Biarkan alarm berbunyi tanpa disentuh | Berhenti sendiri setelah 10 menit; muncul "Alarm tidak dimatikan" | [ ] | |
+| 3E.9 | Restart HP sebelum alarm berbunyi | Alarm tetap berbunyi pada waktunya | [ ] | |
+| 3E.10 | Beranda | Tidak ada strip 7 hari; ada Hari ini dan Besok (bisa dilipat) | [ ] | |
+| 3E.11 | Kegiatan tanpa jam | Label "Tanpa jam" (bukan "Seharian") | [ ] | |
+| 3E.12 | Alat pengembang → Jalankan uji 200 perintah (mode pesawat, model aktif) | Catat akurasi, tebakan, p50/p95 | [ ] | |
+| 3E.13 | Alat pengembang → Ekspor kalimat chat | File .txt berisi kalimat Anda saja | [ ] | |
+| 3E.14 | (0.6.1) Tanggal dengan 2–3 kegiatan berbeda kategori | Titik sebanyak kegiatan, warna masing-masing kategori; >3 kegiatan: 3 titik + "+" | [ ] | |
+| 3E.15 | (0.6.1) Filter kategori di Agenda | Berwarna sesuai kategori; yang dipilih berwarna penuh dengan centang | [ ] | |
+| 3E.16 | (0.6.1) Pengaturan → Kategori | Tertulis "Agenda Yayasan" | [ ] | |
+
 ## Bukan bug di tahap ini
 
 - Model 0.6B kadang salah menebak judul; aplikasi memakai judul dari pengenal pola bila judul model tidak tertulis di pesan. Perbaiki lewat "Ubah" pada draf.

@@ -88,6 +88,14 @@ class ChatController extends ChangeNotifier {
 
   List<ChatMessage> get messages => List.unmodifiable(_messages);
 
+  /// Kalimat yang diketik pengguna (tanpa balasan asisten), satu per baris,
+  /// untuk bahan uji asisten. Diekspor hanya atas tindakan pengguna.
+  String exportUserSentences() => [
+    for (final m in _messages)
+      if (m.role == ChatRole.user && m.text.trim().isNotEmpty)
+        m.text.replaceAll(RegExp(r'\s+'), ' ').trim(),
+  ].join('\n');
+
   ActionDraft? draft(String id) => _drafts[id];
 
   bool get isProcessing => (_timer?.isActive ?? false) || _modelBusy;

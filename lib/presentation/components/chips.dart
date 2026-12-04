@@ -10,6 +10,7 @@ class InfoPill extends StatelessWidget {
     required this.background,
     required this.foreground,
     this.icon,
+    this.border,
     super.key,
   });
 
@@ -18,6 +19,9 @@ class InfoPill extends StatelessWidget {
   final Color background;
   final Color foreground;
 
+  /// Garis tepi opsional (label kategori memakai warna kategorinya).
+  final Color? border;
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -25,6 +29,7 @@ class InfoPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: border == null ? null : Border.all(color: border!, width: 1.2),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -58,11 +63,13 @@ class CategoryChip extends StatelessWidget {
     return Semantics(
       label: 'Kategori ${category.label}',
       excludeSemantics: true,
+      // Warna tegas: latar lembut + tepi dan ikon warna kategori.
       child: InfoPill(
         label: category.label,
         icon: style.icon,
         background: style.background,
         foreground: style.foreground,
+        border: style.dot,
       ),
     );
   }
@@ -118,25 +125,6 @@ class StatusChip extends StatelessWidget {
   }
 }
 
-/// Mode offline selalu benar di aplikasi ini (tidak ada fitur online).
-class OfflineChip extends StatelessWidget {
-  const OfflineChip({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Offline. Semua data diproses di perangkat.',
-      excludeSemantics: true,
-      child: const InfoPill(
-        label: 'Offline',
-        icon: Icons.wifi_off_rounded,
-        background: AppColors.primarySoft,
-        foreground: AppColors.primaryDeep,
-      ),
-    );
-  }
-}
-
 /// Label wajib untuk data simulasi Tahap A (PRD §7).
 class SampleDataBadge extends StatelessWidget {
   const SampleDataBadge({this.label = 'Data contoh', super.key});
@@ -154,7 +142,10 @@ class SampleDataBadge extends StatelessWidget {
   }
 }
 
-/// Filter pill tunggal (Semua/Pribadi/Kuliah/Pekerjaan).
+/// Filter pill tunggal (Semua + kategori). Pill kategori berwarna tegas
+/// (permintaan pemilik produk 4 Des 2026): belum dipilih = latar lembut,
+/// tepi dan teks warna kategori; dipilih = latar warna gelap kategori,
+/// teks terang dan tanda centang.
 class FilterPills<T> extends StatelessWidget {
   const FilterPills({
     required this.values,
@@ -162,6 +153,7 @@ class FilterPills<T> extends StatelessWidget {
     required this.labelOf,
     required this.onSelected,
     this.iconOf,
+    this.styleOf,
     super.key,
   });
 
@@ -169,7 +161,52 @@ class FilterPills<T> extends StatelessWidget {
   final T selected;
   final String Function(T) labelOf;
   final IconData? Function(T)? iconOf;
+
+  /// Warna kategori untuk ikon dan latar saat terpilih (opsional).
+  final CategoryStyle? Function(T)? styleOf;
   final ValueChanged<T> onSelected;
+
+  Widget _pill(BuildContext context, T v) {
+    final isSelected = v == selected;
+    final style = styleOf?.call(v);
+    final icon = iconOf?.call(v);
+    final labelStyle = Theme.of(context).textTheme.labelMedium;
+    if (style == null) {
+      return ChoiceChip(
+        label: Text(labelOf(v)),
+        avatar: icon == null
+            ? null
+            : Icon(icon, size: 16, color: AppColors.text),
+        selected: isSelected,
+        onSelected: (_) => onSelected(v),
+        labelStyle: labelStyle?.copyWith(
+          color: isSelected ? AppColors.primaryDeep : AppColors.text,
+        ),
+        side: isSelected
+            ? BorderSide.none
+            : const BorderSide(color: AppColors.outline),
+      );
+    }
+    final fg = isSelected ? Colors.white : style.foreground;
+    return ChoiceChip(
+      label: Text(labelOf(v)),
+      avatar: isSelected || icon == null
+          ? null
+          : Icon(icon, size: 16, color: style.foreground),
+      showCheckmark: true,
+      checkmarkColor: Colors.white,
+      selected: isSelected,
+      backgroundColor: style.background,
+      // Warna gelap kategori agar teks putih tetap terbaca (kontras).
+      selectedColor: style.foreground,
+      onSelected: (_) => onSelected(v),
+      labelStyle: labelStyle?.copyWith(color: fg, fontWeight: FontWeight.w600),
+      side: BorderSide(
+        color: isSelected ? style.foreground : style.dot,
+        width: 1.5,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -180,20 +217,7 @@ class FilterPills<T> extends StatelessWidget {
         children: [
           for (final v in values) ...[
             if (v != values.first) const SizedBox(width: AppSpacing.sm),
-            ChoiceChip(
-              label: Text(labelOf(v)),
-              avatar: iconOf?.call(v) == null
-                  ? null
-                  : Icon(iconOf!(v), size: 16, color: AppColors.text),
-              selected: v == selected,
-              onSelected: (_) => onSelected(v),
-              labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: v == selected ? AppColors.primaryDeep : AppColors.text,
-              ),
-              side: v == selected
-                  ? BorderSide.none
-                  : const BorderSide(color: AppColors.outline),
-            ),
+            _pill(context, v),
           ],
         ],
       ),

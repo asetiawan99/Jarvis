@@ -30,8 +30,14 @@ class FakeGateway implements NotificationGateway {
   @override
   Future<bool> canScheduleExact() async => exact;
 
+  /// Simulasi tugas latar: alarm tidak bisa dipasang.
+  bool alarmsAvailable = true;
+
+  /// Tunda dari layar alarm yang menunggu diambil.
+  final List<AlarmSnooze> alarmSnoozes = [];
+
   @override
-  Future<void> schedule({
+  Future<bool> schedule({
     required int id,
     required String title,
     required String body,
@@ -39,7 +45,9 @@ class FakeGateway implements NotificationGateway {
     required DateTime fireAtLocal,
     required bool exact,
     required bool hideOnLockScreen,
+    bool alarm = false,
   }) async {
+    if (alarm && !alarmsAvailable) return false;
     scheduleCalls++;
     pending[id] = ScheduledCall(
       title: title,
@@ -48,7 +56,16 @@ class FakeGateway implements NotificationGateway {
       at: fireAtLocal,
       exact: exact,
       hide: hideOnLockScreen,
+      alarm: alarm,
     );
+    return true;
+  }
+
+  @override
+  Future<List<AlarmSnooze>> takeAlarmSnoozes() async {
+    final list = [...alarmSnoozes];
+    alarmSnoozes.clear();
+    return list;
   }
 
   @override
@@ -96,6 +113,7 @@ class ScheduledCall {
     required this.at,
     required this.exact,
     required this.hide,
+    this.alarm = false,
   });
 
   final String title;
@@ -104,6 +122,7 @@ class ScheduledCall {
   final DateTime at;
   final bool exact;
   final bool hide;
+  final bool alarm;
 }
 
 class FakeControls implements ReminderControls {
@@ -117,6 +136,18 @@ class FakeControls implements ReminderControls {
 
   /// Hasil permintaan izin notifikasi berikutnya.
   bool grantNotifications = true;
+
+  bool fullScreen = false;
+  int testAlarms = 0;
+
+  @override
+  Future<bool> fullScreenAllowed() async => fullScreen;
+
+  @override
+  Future<void> requestFullScreen() async => fullScreen = true;
+
+  @override
+  Future<void> testAlarm() async => testAlarms++;
 
   @override
   Future<bool> requestNotifications() async {

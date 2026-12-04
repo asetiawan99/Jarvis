@@ -1,6 +1,8 @@
 package com.antech.ritme
 
 import android.annotation.SuppressLint
+import android.app.NotificationManager
+import android.os.Build
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -82,6 +84,64 @@ class MainActivity : FlutterActivity() {
                         AgendaWidget.refreshAll(applicationContext)
                         result.success(null)
                     }
+                    // Alarm layar penuh per kegiatan.
+                    "scheduleAlarm" -> {
+                        AlarmScheduler.schedule(
+                            applicationContext,
+                            AlarmScheduler.Entry(
+                                id = call.argument<Int>("id") ?: 0,
+                                at = (call.argument<Number>("at") ?: 0).toLong(),
+                                title = call.argument<String>("title") ?: "",
+                                body = call.argument<String>("body") ?: "",
+                                payload = call.argument<String>("payload") ?: "",
+                                hide = call.argument<Boolean>("hide") ?: true,
+                            ),
+                        )
+                        result.success(null)
+                    }
+                    "cancelAlarm" -> {
+                        AlarmScheduler.cancel(applicationContext, call.argument<Int>("id") ?: 0)
+                        result.success(null)
+                    }
+                    "takeAlarmActions" -> result.success(AlarmScheduler.takeActions(applicationContext))
+                    "canUseFullScreenIntent" -> {
+                        val ok = if (Build.VERSION.SDK_INT >= 34) {
+                            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                                .canUseFullScreenIntent()
+                        } else {
+                            true
+                        }
+                        result.success(ok)
+                    }
+                    "openFullScreenIntentSettings" -> result.success(
+                        if (Build.VERSION.SDK_INT >= 34) {
+                            open(
+                                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
+                                    .setData(Uri.parse("package:$packageName"))
+                            ) || open(
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                            )
+                        } else {
+                            true
+                        }
+                    )
+                    // Uji alarm: berbunyi beberapa detik lagi.
+                    "testAlarm" -> {
+                        val seconds = call.argument<Int>("seconds") ?: 5
+                        AlarmScheduler.schedule(
+                            applicationContext,
+                            AlarmScheduler.Entry(
+                                id = TEST_ALARM_ID,
+                                at = System.currentTimeMillis() + seconds * 1000L,
+                                title = "Uji alarm RITME",
+                                body = "Tekan Matikan untuk berhenti",
+                                payload = "",
+                                hide = false,
+                            ),
+                        )
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -118,5 +178,6 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         const val CHANNEL = "com.antech.ritme/device"
+        const val TEST_ALARM_ID = 3
     }
 }

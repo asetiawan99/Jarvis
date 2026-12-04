@@ -96,6 +96,39 @@ Catatan jujur: 100 perintah disusun bersamaan dengan pengenal pola, jadi bukan u
 
 Kegiatan terdekat + tiga sesudahnya; ketuk membuka RITME. Isi ditulis aplikasi setiap penyelarasan pengingat; widget memilih sendiri yang belum lewat dan memperbarui diri saat kegiatan selesai, ganti hari, jam/zona berubah, atau aplikasi diperbarui. Diuji di emulator (debug dan rilis).
 
+## Revisi setelah uji Galaxy A26 (0.5.1, 29 November 2026)
+
+Keputusan pengguna setelah mencoba APK rilis 0.5.0 di HP; menggantikan PRD bila berbeda.
+
+| No | Temuan di A26 | Perubahan |
+|---|---|---|
+| 1 | Notifikasi muncul tetapi tanpa suara, padahal izin sudah diberikan | Kanal pengingat baru `pengingat_alarm`: volume dan nada alarm HP (`AudioAttributesUsage.alarm`), kepentingan maksimum, getar tetap. Kanal lama `pengingat_kegiatan` dihapus saat aplikasi dibuka (pengaturan kanal Android tidak bisa diubah). Tombol **Uji suara pengingat** di Kesiapan pengingat. Hasil emulator Android 16: mode normal berbunyi nada alarm; **mode getar hanya bergetar** (Android membisukan suara notifikasi saat mode getar, juga yang memakai volume alarm). Perilaku One UI di A26 belum diuji. PRD §10 semula: mengikuti pengaturan notifikasi. |
+| 1b | Ditemukan saat verifikasi emulator | "Gagal memuat data" di Agenda tak lama setelah aplikasi dibuka: tugas latar WorkManager membuka database dengan *single instance* (koneksi dibagi per path dalam satu proses) lalu menutupnya, sehingga database aplikasi ikut tertutup (`database_closed`). Bug sejak Tahap B. Tugas latar kini memakai koneksi sendiri; `RepoQuery` mencatat galat ke logcat. |
+| 2 | Simbol Offline tidak perlu | Chip Offline dihapus dari Beranda dan Chat (PRD UI-02). Aplikasi tetap offline. |
+| 3 | Tombol chat cukup di Beranda | Tombol chat melayang hanya di Beranda; Asisten tetap bisa dibuka dari Pengaturan. |
+| 4 | Pindah bulan harus lewat panah | Geser kiri = bulan berikutnya, geser kanan = bulan sebelumnya, di bagian mana pun pada kalender. Panah tetap ada. |
+
+## Versi 0.6.0: kategori, alarm, Beranda (30 November 2026)
+
+Keputusan pengguna setelah diskusi; menggantikan PRD bila berbeda.
+
+| No | Permintaan | Hasil |
+|---|---|---|
+| 1 | Kategori baru, bisa ditambah/diubah sendiri | Tabel `categories` (skema v3). 9 bawaan; Pribadi/Kuliah/Pekerjaan tetap, kegiatan lama tidak dipindah. Pengaturan → Kategori: tambah, ubah nama/warna/ikon/kata kunci/jenis pengingat bawaan, urutkan, hapus (kegiatan dipindah ke kategori pilihan). Cadangan membawa kategori. |
+| 2 | Alarm berbunyi walau HP senyap | Kegiatan berjenis Alarm dijadwalkan `setAlarmClock`; `AlarmService` memutar nada alarm HP lewat volume alarm + getar, layar alarm penuh (Matikan, Tunda 5, Tunda 10), maks. 10 menit lalu "Alarm tidak dimatikan". Dipasang ulang setelah boot/pembaruan. Tunda dicatat ke agenda saat aplikasi dibuka. Izin "notifikasi layar penuh" dan tombol Uji alarm di Kesiapan pengingat. |
+| 3 | Warna per kategori | Palet 12 warna; titik kalender (maks. 4), label, filter, formulir, widget. |
+| 4 | Hilangkan strip 7 hari di Beranda | Beranda: kegiatan berikutnya, Terlewat, Hari ini, Besok (bisa dilipat), Tambah pengingat. |
+| 5 | Arti "Seharian" | Diganti "Tanpa jam" (kegiatan tanpa jam; tidak membunyikan pengingat). |
+| 6 | 1000 perintah uji | 100 asli + variasi sistematis (`lib/domain/ai/gate_variations.dart`) = 1042. Pola saja: 848/848 kasus lengkap benar, 0 tebakan dari 194 kasus kurang informasi. Pengenal pola kini memahami `bsk`, `jm`, `pkl`, `19:00`, dan jam dua digit bermenit (`07.30`) sebagai format 24 jam. Panel HP: contoh tetap 200. Templat `docs/template/contoh_kalimat.xlsx` dan Alat pengembang → Ekspor kalimat chat. |
+
+Catatan jujur: variasi disusun pembuat pengenal pola, jadi bukan uji independen; kalimat asli pengguna akan menjadi kelompok uji tersendiri. Keterbatasan alarm: tugas latar tidak bisa memasang alarm native (dipasang saat aplikasi dibuka, horizon 30 hari); setelah "Paksa berhenti" semua alarm mati sampai RITME dibuka.
+
+### 0.6.1 (4 Desember 2026, dari uji A26)
+
+- Kalender Agenda: **satu titik per kegiatan** dengan warna kategorinya, urut jam; maksimal 3 titik lalu "+". Sebelumnya satu titik per kategori, sehingga jumlah kegiatan tidak terlihat.
+- Filter kategori Agenda berwarna tegas: belum dipilih = latar lembut + tepi dan teks warna kategori; dipilih = latar warna gelap kategori, teks putih, centang. Label kategori di daftar diberi tepi warna kategori. Kontras seluruh palet diuji (≥ 4,5:1).
+- "Agenda Yayan" dikoreksi menjadi **"Agenda Yayasan"** (kata kunci: yayasan, yys). ID tetap `agenda_yayan`; migrasi skema v4 mengganti nama hanya bila belum diubah pengguna.
+
 ## Belum dikerjakan di Tahap D
 
 - Mengubah judul/kategori lewat chat (ubah jadwal saja; judul lewat "Ubah" di kartu atau formulir).

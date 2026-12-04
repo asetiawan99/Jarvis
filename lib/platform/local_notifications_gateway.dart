@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -17,10 +20,32 @@ class LocalNotificationsGateway implements NotificationGateway {
   final FlutterLocalNotificationsPlugin _plugin;
   static bool _tzLoaded = false;
 
-  static const String channelId = 'pengingat_kegiatan';
+  /// Kanal pengingat berbunyi seperti alarm (keputusan pengguna 29 Nov 2026,
+  /// setelah uji Galaxy A26: notifikasi muncul tanpa suara saat volume
+  /// notifikasi kecil atau mode getar). Pengaturan kanal Android tidak bisa
+  /// diubah setelah dibuat, jadi kanal baru memakai ID baru.
+  static const String channelId = 'pengingat_alarm';
   static const String channelName = 'Pengingat kegiatan';
   static const String channelDescription =
-      'Pengingat jadwal pribadi, kuliah, dan pekerjaan.';
+      'Pengingat jadwal pribadi, kuliah, dan pekerjaan. Berbunyi memakai '
+      'volume alarm.';
+
+  /// Kanal lama (bunyi notifikasi biasa), dihapus saat aplikasi dibuka.
+  static const String legacyChannelId = 'pengingat_kegiatan';
+
+  /// Nada alarm bawaan HP.
+  static const AndroidNotificationSound alarmSound =
+      UriAndroidNotificationSound('content://settings/system/alarm_alert');
+
+  /// Konfigurasi kanal pengingat (dipakai juga oleh test).
+  static const AndroidNotificationChannel channel = AndroidNotificationChannel(
+    channelId,
+    channelName,
+    description: channelDescription,
+    importance: Importance.max,
+    sound: alarmSound,
+    audioAttributesUsage: AudioAttributesUsage.alarm,
+  );
 
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
       .resolvePlatformSpecificImplementation<
@@ -44,14 +69,8 @@ class LocalNotificationsGateway implements NotificationGateway {
       ),
       onDidReceiveNotificationResponse: onResponse,
     );
-    await _android?.createNotificationChannel(
-      const AndroidNotificationChannel(
-        channelId,
-        channelName,
-        description: channelDescription,
-        importance: Importance.high,
-      ),
-    );
+    await _android?.deleteNotificationChannel(channelId: legacyChannelId);
+    await _android?.createNotificationChannel(channel);
     return _plugin.getNotificationAppLaunchDetails();
   }
 
@@ -118,8 +137,10 @@ class LocalNotificationsGateway implements NotificationGateway {
     channelId,
     channelName,
     channelDescription: channelDescription,
-    importance: Importance.high,
+    importance: Importance.max,
     priority: Priority.high,
+    sound: alarmSound,
+    audioAttributesUsage: AudioAttributesUsage.alarm,
     category: AndroidNotificationCategory.reminder,
     // Isi disembunyikan di layar kunci secara default (PRD §10).
     visibility: hideOnLockScreen
@@ -143,8 +164,12 @@ class LocalNotificationsGateway implements NotificationGateway {
         : null,
   );
 
+  /// Kanal ke penjadwal alarm native (AlarmScheduler.kt). Hanya ada di
+  /// aplikasi; tugas latar tidak punya kanal ini.
+  static const MethodChannel _device = MethodChannel('com.antech.ritme/device');
+
   @override
-  Future<void> schedule({
+  Future<bool> schedule({
     required int id,
     required String title,
     required String body,
@@ -152,7 +177,25 @@ class LocalNotificationsGateway implements NotificationGateway {
     required DateTime fireAtLocal,
     required bool exact,
     required bool hideOnLockScreen,
+    bool alarm = false,
   }) async {
+    if (alarm) {
+      try {
+        await _device.invokeMethod<void>('scheduleAlarm', {
+          'id': id,
+          'at': epochOf(fireAtLocal),
+          'title': title,
+          'body': body,
+          'payload': payload,
+          'hide': hideOnLockScreen,
+        });
+        return true;
+      } on MissingPluginException {
+        return false;
+      } on PlatformException {
+        return false;
+      }
+    }
     await _plugin.zonedSchedule(
       id: id,
       title: title,
@@ -166,6 +209,7 @@ class LocalNotificationsGateway implements NotificationGateway {
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle,
     );
+    return true;
   }
 
   @override
@@ -184,7 +228,36 @@ class LocalNotificationsGateway implements NotificationGateway {
   );
 
   @override
-  Future<void> cancel(int id) => _plugin.cancel(id: id);
+  Future<void> cancel(int id) async {
+    await _plugin.cancel(id: id);
+    try {
+      await _device.invokeMethod<void>('cancelAlarm', {'id': id});
+    } on MissingPluginException {
+      // Tugas latar: alarm native dibatalkan saat aplikasi dibuka.
+    } on PlatformException {
+      // Tidak fatal.
+    }
+  }
+
+  @override
+  Future<List<AlarmSnooze>> takeAlarmSnoozes() async {
+    final String? raw;
+    try {
+      raw = await _device.invokeMethod<String>('takeAlarmActions');
+    } on MissingPluginException {
+      return const [];
+    }
+    if (raw == null || raw.isEmpty) return const [];
+    final list = jsonDecode(raw) as List;
+    return [
+      for (final a in list.cast<Map<String, Object?>>())
+        if (a['type'] == 'snooze' && a['payload'] is String)
+          AlarmSnooze(
+            a['payload'] as String,
+            DateTime.fromMillisecondsSinceEpoch((a['until'] as num).toInt()),
+          ),
+    ];
+  }
 
   @override
   Future<Set<int>> activeIds() async {

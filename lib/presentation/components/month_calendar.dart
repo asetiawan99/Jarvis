@@ -7,6 +7,10 @@ import '../theme/tokens.dart';
 
 /// Kalender bulan (UI-03) dengan penanda kategori per tanggal.
 /// Penanda hanya titik; nama kategori tampil di daftar dan label aksesibilitas.
+///
+/// Geser ke kiri/kanan di bagian mana pun pada kalender untuk pindah bulan
+/// (keputusan pengguna 29 Nov 2026); tombol panah tetap ada untuk
+/// aksesibilitas.
 class MonthCalendar extends StatelessWidget {
   const MonthCalendar({
     required this.month,
@@ -22,8 +26,12 @@ class MonthCalendar extends StatelessWidget {
   final DateTime selected;
   final DateTime today;
 
-  /// Kategori kegiatan aktif per tanggal (kunci: tanggal tanpa jam).
-  final Map<DateTime, Set<Category>> markers;
+  /// Kategori setiap kegiatan per tanggal, urut jam (kunci: tanggal tanpa
+  /// jam). Satu titik per kegiatan (permintaan pemilik produk 4 Des 2026).
+  final Map<DateTime, List<Category>> markers;
+
+  /// Titik terbanyak per tanggal; lebihnya ditandai "+".
+  static const int maxDots = 3;
   final ValueChanged<DateTime> onSelected;
   final ValueChanged<DateTime> onMonthChanged;
 
@@ -41,68 +49,72 @@ class MonthCalendar extends StatelessWidget {
       cells.add(null);
     }
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.cardLarge),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              IconButton(
-                tooltip: 'Bulan sebelumnya',
-                onPressed: () =>
-                    onMonthChanged(DateTime(month.year, month.month - 1)),
-                icon: const Icon(Icons.chevron_left),
-              ),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    IdFormat.monthYear(month),
-                    textAlign: TextAlign.center,
-                    style: text.titleMedium,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Bulan berikutnya',
-                onPressed: () =>
-                    onMonthChanged(DateTime(month.year, month.month + 1)),
-                icon: const Icon(Icons.chevron_right),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          ExcludeSemantics(
-            child: Row(
-              children: [
-                for (final name in weekdayShortNames)
-                  Expanded(
-                    child: Text(
-                      name,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.clip,
-                      style: text.labelSmall?.copyWith(
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 4),
-          for (var r = 0; r < cells.length ~/ 7; r++)
+    return _MonthSwipe(
+      onPrevious: () => onMonthChanged(DateTime(month.year, month.month - 1)),
+      onNext: () => onMonthChanged(DateTime(month.year, month.month + 1)),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.cardLarge),
+        ),
+        child: Column(
+          children: [
             Row(
               children: [
-                for (var c = 0; c < 7; c++)
-                  Expanded(child: _cell(context, cells[r * 7 + c])),
+                IconButton(
+                  tooltip: 'Bulan sebelumnya',
+                  onPressed: () =>
+                      onMonthChanged(DateTime(month.year, month.month - 1)),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      IdFormat.monthYear(month),
+                      textAlign: TextAlign.center,
+                      style: text.titleMedium,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Bulan berikutnya',
+                  onPressed: () =>
+                      onMonthChanged(DateTime(month.year, month.month + 1)),
+                  icon: const Icon(Icons.chevron_right),
+                ),
               ],
             ),
-        ],
+            const SizedBox(height: 4),
+            ExcludeSemantics(
+              child: Row(
+                children: [
+                  for (final name in weekdayShortNames)
+                    Expanded(
+                      child: Text(
+                        name,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        style: text.labelSmall?.copyWith(
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 4),
+            for (var r = 0; r < cells.length ~/ 7; r++)
+              Row(
+                children: [
+                  for (var c = 0; c < 7; c++)
+                    Expanded(child: _cell(context, cells[r * 7 + c])),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -112,14 +124,15 @@ class MonthCalendar extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final isSelected = isSameDay(day, selected);
     final isToday = isSameDay(day, today);
-    final cats = markers[day] ?? const <Category>{};
-    final catNames = cats.map((c) => c.label).join(', ');
+    final cats = markers[day] ?? const <Category>[];
+    final catNames = cats.map((c) => c.label).toSet().join(', ');
+    final count = cats.length;
     return Semantics(
       button: true,
       selected: isSelected,
       label:
           '${IdFormat.fullDate(day)}${isToday ? ', hari ini' : ''}'
-          '${cats.isEmpty ? '' : ', ada kegiatan: $catNames'}',
+          '${cats.isEmpty ? '' : ', $count kegiatan: $catNames'}',
       excludeSemantics: true,
       child: InkWell(
         customBorder: const CircleBorder(),
@@ -153,21 +166,33 @@ class MonthCalendar extends StatelessWidget {
                 ),
               ),
               SizedBox(
-                height: 8,
+                height: 9,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    for (final cat in Category.values)
-                      if (cats.contains(cat))
-                        Container(
-                          width: 5,
-                          height: 5,
-                          margin: const EdgeInsets.symmetric(horizontal: 1),
-                          decoration: BoxDecoration(
-                            color: CategoryStyle.of(cat).dot,
-                            shape: BoxShape.circle,
-                          ),
+                    // Satu titik per kegiatan, warna kategorinya.
+                    for (final cat in cats.take(maxDots))
+                      Container(
+                        width: 6,
+                        height: 6,
+                        margin: const EdgeInsets.symmetric(horizontal: 1),
+                        decoration: BoxDecoration(
+                          color: CategoryStyle.of(cat).dot,
+                          shape: BoxShape.circle,
                         ),
+                      ),
+                    if (count > maxDots)
+                      Text(
+                        '+',
+                        style: TextStyle(
+                          fontSize: 10,
+                          height: 0.9,
+                          fontWeight: FontWeight.w700,
+                          color: isSelected
+                              ? Colors.white
+                              : AppColors.textMuted,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -175,6 +200,55 @@ class MonthCalendar extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Mengenali geser horizontal di seluruh area kalender. Ketuk tanggal tetap
+/// diteruskan ke sel; geser vertikal tetap menggulir halaman.
+class _MonthSwipe extends StatefulWidget {
+  const _MonthSwipe({
+    required this.onPrevious,
+    required this.onNext,
+    required this.child,
+  });
+
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+  final Widget child;
+
+  /// Jarak minimum (px) atau kecepatan minimum (px/dtk) agar dihitung geser.
+  static const double minDistance = 48;
+  static const double minVelocity = 300;
+
+  @override
+  State<_MonthSwipe> createState() => _MonthSwipeState();
+}
+
+class _MonthSwipeState extends State<_MonthSwipe> {
+  double _dx = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      key: const Key('month-swipe'),
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragStart: (_) => _dx = 0,
+      onHorizontalDragUpdate: (d) => _dx += d.delta.dx,
+      onHorizontalDragEnd: (d) {
+        final v = d.primaryVelocity ?? 0;
+        final toNext =
+            _dx <= -_MonthSwipe.minDistance || v <= -_MonthSwipe.minVelocity;
+        final toPrevious =
+            _dx >= _MonthSwipe.minDistance || v >= _MonthSwipe.minVelocity;
+        _dx = 0;
+        if (toNext && !toPrevious) {
+          widget.onNext();
+        } else if (toPrevious && !toNext) {
+          widget.onPrevious();
+        }
+      },
+      child: widget.child,
     );
   }
 }
