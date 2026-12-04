@@ -12,7 +12,7 @@ abstract final class AgendaDatabase {
   static const String fileName = 'pengingat_pribadi.db';
 
   /// Naikkan setiap kali skema berubah dan tambahkan langkah di [_migrations].
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
 
   /// Skema lengkap versi terbaru, dipakai untuk database baru.
   static const List<String> createStatements = [
@@ -145,6 +145,12 @@ abstract final class AgendaDatabase {
       'ALTER TABLE import_batches ADD COLUMN source_detail TEXT NOT NULL '
           "DEFAULT ''",
       ..._v2Tables,
+    ],
+    // v4: nama bawaan "Agenda Yayan" dikoreksi menjadi "Agenda Yayasan"
+    // (hanya bila pengguna belum mengubahnya sendiri).
+    4: [
+      "UPDATE categories SET label = 'Agenda Yayasan', keywords = "
+          "'yayasan,yys' WHERE id = 'agenda_yayan' AND label = 'Agenda Yayan'",
     ],
     3: [
       "ALTER TABLE events ADD COLUMN alert TEXT NOT NULL DEFAULT 'notification'",

@@ -125,6 +125,9 @@ Target awal PRD §12: respons hangat sederhana p95 ≤ 5 detik; batas 20 detik l
 | 3E.11 | Kegiatan tanpa jam | Label "Tanpa jam" (bukan "Seharian") | [ ] | |
 | 3E.12 | Alat pengembang → Jalankan uji 200 perintah (mode pesawat, model aktif) | Catat akurasi, tebakan, p50/p95 | [ ] | |
 | 3E.13 | Alat pengembang → Ekspor kalimat chat | File .txt berisi kalimat Anda saja | [ ] | |
+| 3E.14 | (0.6.1) Tanggal dengan 2–3 kegiatan berbeda kategori | Titik sebanyak kegiatan, warna masing-masing kategori; >3 kegiatan: 3 titik + "+" | [ ] | |
+| 3E.15 | (0.6.1) Filter kategori di Agenda | Berwarna sesuai kategori; yang dipilih berwarna penuh dengan centang | [ ] | |
+| 3E.16 | (0.6.1) Pengaturan → Kategori | Tertulis "Agenda Yayasan" | [ ] | |
 
 ## Bukan bug di tahap ini
 

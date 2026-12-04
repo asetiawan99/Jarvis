@@ -26,7 +26,9 @@ class Category {
   static const kuliah = Category('kuliah');
   static const pekerjaan = Category('pekerjaan');
   static const rapatEvent = Category('rapat_event');
-  static const agendaYayan = Category('agenda_yayan');
+
+  /// "Agenda Yayasan" (ID lama dipertahankan).
+  static const agendaYayasan = Category('agenda_yayan');
   static const rapatKoordinasi = Category('rapat_koordinasi');
   static const rapatTuTps = Category('rapat_tu_tps');
   static const organisasi = Category('organisasi');

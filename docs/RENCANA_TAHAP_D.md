@@ -123,6 +123,12 @@ Keputusan pengguna setelah diskusi; menggantikan PRD bila berbeda.
 
 Catatan jujur: variasi disusun pembuat pengenal pola, jadi bukan uji independen; kalimat asli pengguna akan menjadi kelompok uji tersendiri. Keterbatasan alarm: tugas latar tidak bisa memasang alarm native (dipasang saat aplikasi dibuka, horizon 30 hari); setelah "Paksa berhenti" semua alarm mati sampai RITME dibuka.
 
+### 0.6.1 (4 Desember 2026, dari uji A26)
+
+- Kalender Agenda: **satu titik per kegiatan** dengan warna kategorinya, urut jam; maksimal 3 titik lalu "+". Sebelumnya satu titik per kategori, sehingga jumlah kegiatan tidak terlihat.
+- Filter kategori Agenda berwarna tegas: belum dipilih = latar lembut + tepi dan teks warna kategori; dipilih = latar warna gelap kategori, teks putih, centang. Label kategori di daftar diberi tepi warna kategori. Kontras seluruh palet diuji (≥ 4,5:1).
+- "Agenda Yayan" dikoreksi menjadi **"Agenda Yayasan"** (kata kunci: yayasan, yys). ID tetap `agenda_yayan`; migrasi skema v4 mengganti nama hanya bila belum diubah pengguna.
+
 ## Belum dikerjakan di Tahap D
 
 - Mengubah judul/kategori lewat chat (ubah jadwal saja; judul lewat "Ubah" di kartu atau formulir).

@@ -41,7 +41,7 @@ PETUNJUK = [
     'Tanggal: isi sebagai tanggal (Excel) atau teks 2027-01-04. Hindari 04/01 yang ambigu.',
     'Kegiatan: judul (wajib).',
     'Jam: kosong = tanpa jam; "08.00" = jam mulai; "13.00-15.00" = mulai-selesai.',
-    'Kategori: nama kategori (Pribadi, Kuliah, Pekerjaan, Rapat Event, Agenda Yayan, '
+    'Kategori: nama kategori (Pribadi, Kuliah, Pekerjaan, Rapat Event, Agenda Yayasan, '
     'Rapat Koordinasi, Rapat TU / TPS, Organisasi, Bank, atau buatan sendiri). '
     'Kosong = pilihan "Kategori bila kolom kosong".',
     'Catatan: opsional (lokasi, keterangan).',

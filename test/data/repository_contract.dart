@@ -268,7 +268,7 @@ void runRepositoryContract(
         'Kuliah',
         'Pekerjaan',
         'Rapat Event',
-        'Agenda Yayan',
+        'Agenda Yayasan',
         'Rapat Koordinasi',
         'Rapat TU / TPS',
         'Organisasi',

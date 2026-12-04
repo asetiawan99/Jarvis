@@ -26,8 +26,12 @@ class MonthCalendar extends StatelessWidget {
   final DateTime selected;
   final DateTime today;
 
-  /// Kategori kegiatan aktif per tanggal (kunci: tanggal tanpa jam).
-  final Map<DateTime, Set<Category>> markers;
+  /// Kategori setiap kegiatan per tanggal, urut jam (kunci: tanggal tanpa
+  /// jam). Satu titik per kegiatan (permintaan pemilik produk 4 Des 2026).
+  final Map<DateTime, List<Category>> markers;
+
+  /// Titik terbanyak per tanggal; lebihnya ditandai "+".
+  static const int maxDots = 3;
   final ValueChanged<DateTime> onSelected;
   final ValueChanged<DateTime> onMonthChanged;
 
@@ -120,14 +124,15 @@ class MonthCalendar extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final isSelected = isSameDay(day, selected);
     final isToday = isSameDay(day, today);
-    final cats = markers[day] ?? const <Category>{};
-    final catNames = cats.map((c) => c.label).join(', ');
+    final cats = markers[day] ?? const <Category>[];
+    final catNames = cats.map((c) => c.label).toSet().join(', ');
+    final count = cats.length;
     return Semantics(
       button: true,
       selected: isSelected,
       label:
           '${IdFormat.fullDate(day)}${isToday ? ', hari ini' : ''}'
-          '${cats.isEmpty ? '' : ', ada kegiatan: $catNames'}',
+          '${cats.isEmpty ? '' : ', $count kegiatan: $catNames'}',
       excludeSemantics: true,
       child: InkWell(
         customBorder: const CircleBorder(),
@@ -161,20 +166,31 @@ class MonthCalendar extends StatelessWidget {
                 ),
               ),
               SizedBox(
-                height: 8,
+                height: 9,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    // Paling banyak 4 titik agar muat di sel (9+ kategori).
-                    for (final cat
-                        in Category.values.where(cats.contains).take(4))
+                    // Satu titik per kegiatan, warna kategorinya.
+                    for (final cat in cats.take(maxDots))
                       Container(
-                        width: 5,
-                        height: 5,
+                        width: 6,
+                        height: 6,
                         margin: const EdgeInsets.symmetric(horizontal: 1),
                         decoration: BoxDecoration(
                           color: CategoryStyle.of(cat).dot,
                           shape: BoxShape.circle,
+                        ),
+                      ),
+                    if (count > maxDots)
+                      Text(
+                        '+',
+                        style: TextStyle(
+                          fontSize: 10,
+                          height: 0.9,
+                          fontWeight: FontWeight.w700,
+                          color: isSelected
+                              ? Colors.white
+                              : AppColors.textMuted,
                         ),
                       ),
                   ],

@@ -15,7 +15,8 @@ void main() {
     expect(catalog.match('rapat panitia event jumat'), Category.rapatEvent);
     expect(catalog.match('rapat TU senin pagi'), Category.rapatTuTps);
     expect(catalog.match('rapat tps'), Category.rapatTuTps);
-    expect(catalog.match('agenda pak yayan besok'), Category.agendaYayan);
+    expect(catalog.match('agenda yayasan besok'), Category.agendaYayasan);
+    expect(catalog.match('rapat pengurus yayasan'), Category.agendaYayasan);
     expect(catalog.match('setor ke bank tgl 5'), Category.bank);
     expect(catalog.match('kumpul komunitas sabtu'), Category.organisasi);
   });

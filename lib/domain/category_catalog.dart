@@ -148,7 +148,7 @@ class CategoryCatalog extends ChangeNotifier {
       for (final word in keywordsOf(info)) {
         final w = _normalize(word);
         // Sama panjang: kategori yang lebih bawah (lebih khusus, mis.
-        // "yayan" vs "rapat") menang.
+        // "yayasan" vs "rapat") menang.
         if (w.isEmpty || w.length < bestLength) continue;
         // Kata kunci pendek ("tu", "tps") harus utuh agar "tugas" tidak
         // terbaca "tu"; yang lebih panjang cukup awal kata ("rapat" →
@@ -251,11 +251,13 @@ const List<CategoryInfo> defaultCategories = [
     sort: 3,
   ),
   CategoryInfo(
+    // ID lama tetap (data yang sudah ada); nama dikoreksi pemilik produk
+    // 4 Des 2026: "Agenda Yayasan", bukan "Agenda Yayan".
     id: 'agenda_yayan',
-    label: 'Agenda Yayan',
+    label: 'Agenda Yayasan',
     color: 4,
     icon: 'assignment',
-    keywords: ['yayan'],
+    keywords: ['yayasan', 'yys'],
     alert: AlertType.alarm,
     sort: 4,
   ),

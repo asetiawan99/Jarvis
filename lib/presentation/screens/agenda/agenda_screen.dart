@@ -124,10 +124,13 @@ class _AgendaScreenState extends State<AgendaScreen> {
     DateTime now,
   ) {
     final text = Theme.of(context).textTheme;
-    final markers = <DateTime, Set<Category>>{};
-    for (final o in all) {
+    // Satu titik per kegiatan (kecuali yang dibatalkan), urut jam.
+    final sorted = [...all]..sort((a, b) => a.start.compareTo(b.start));
+    final markers = <DateTime, List<Category>>{};
+    for (final o in sorted) {
       if (_filter != null && o.category != _filter) continue;
-      markers.putIfAbsent(dateOnly(o.start), () => {}).add(o.category);
+      if (o.status == OccurrenceStatus.dibatalkan) continue;
+      markers.putIfAbsent(dateOnly(o.start), () => []).add(o.category);
     }
     final dayItems = all
         .where((o) => isSameDay(o.start, selected))

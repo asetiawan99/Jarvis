@@ -222,6 +222,47 @@ void main() {
     },
   );
 
+  test('migrasi v3 → v4: "Agenda Yayan" menjadi "Agenda Yayasan"', () async {
+    final dir = await Directory.systemTemp.createTemp('jarvis_v3');
+    addTearDown(() => dir.delete(recursive: true));
+    Future<void> seedV3(String path, String label) async {
+      final v3 = await databaseFactoryFfi.openDatabase(
+        path,
+        options: AgendaDatabase.options(version: 3, singleInstance: false),
+      );
+      await v3.update(
+        'categories',
+        {'label': label, 'keywords': 'yayan'},
+        where: 'id = ?',
+        whereArgs: ['agenda_yayan'],
+      );
+      await v3.close();
+    }
+
+    Future<String> labelAfterUpgrade(String path) async {
+      final db = await databaseFactoryFfi.openDatabase(
+        path,
+        options: AgendaDatabase.options(singleInstance: false),
+      );
+      final r = await db.query(
+        'categories',
+        where: 'id = ?',
+        whereArgs: ['agenda_yayan'],
+      );
+      await db.close();
+      return r.single['label']! as String;
+    }
+
+    final a = '${dir.path}/a.db';
+    await seedV3(a, 'Agenda Yayan');
+    expect(await labelAfterUpgrade(a), 'Agenda Yayasan');
+
+    // Nama yang sudah diubah pengguna tidak ditimpa.
+    final b = '${dir.path}/b.db';
+    await seedV3(b, 'Kegiatan Pak Yayan');
+    expect(await labelAfterUpgrade(b), 'Kegiatan Pak Yayan');
+  });
+
   test('database dari versi aplikasi lebih baru ditolak', () async {
     final dir = await Directory.systemTemp.createTemp('jarvis_down');
     addTearDown(() => dir.delete(recursive: true));

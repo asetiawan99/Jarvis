@@ -49,4 +49,16 @@ void main() {
       expect(contrast(s.foreground, s.background), greaterThanOrEqualTo(4.5));
     });
   }
+
+  // Palet kategori (12 warna): label/filter belum dipilih dan filter
+  // terpilih (teks putih di warna gelap kategori).
+  for (var i = 0; i < CategoryPalette.colors.length; i++) {
+    final c = CategoryPalette.colors[i];
+    test('palet kategori #$i: teks di latar lembut ≥ 4,5:1', () {
+      expect(contrast(c.foreground, c.background), greaterThanOrEqualTo(4.5));
+    });
+    test('palet kategori #$i: putih di filter terpilih ≥ 4,5:1', () {
+      expect(contrast(Colors.white, c.foreground), greaterThanOrEqualTo(4.5));
+    });
+  }
 }
